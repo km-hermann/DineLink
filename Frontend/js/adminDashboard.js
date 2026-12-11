@@ -243,9 +243,8 @@ function calculateOverviewStats() {
     if (activeOrdersEl) activeOrdersEl.textContent = activeCount;
     if (totalItemsEl) totalItemsEl.textContent = itemsSold.toLocaleString();
 
-    // Calculate Trends (Mocked for professional look)
-    if (document.getElementById('revenueTrend')) document.getElementById('revenueTrend').textContent = `+${Math.floor(Math.random() * 8) + 2}%`;
-    if (document.getElementById('itemsSoldTrend')) document.getElementById('itemsSoldTrend').textContent = `+${Math.floor(Math.random() * 12) + 5}%`;
+    if (document.getElementById('revenueTrend')) document.getElementById('revenueTrend').textContent = 'All-time';
+    if (document.getElementById('itemsSoldTrend')) document.getElementById('itemsSoldTrend').textContent = 'All-time';
 
     // Render Product Performance Progress Bars
     const sortedProducts = Object.entries(productSales)

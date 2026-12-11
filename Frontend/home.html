@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>home</title>
+  <title>DineLink</title>
   <link rel="icon" href="favicon.png" type="image/png" />
   <link rel="shortcut icon" href="./img/logo3.png" type="image/x-icon" />
   <link rel="stylesheet" href="./css/home.css" />
@@ -303,6 +303,12 @@
   <section id="ordersView" class="guest-view" hidden>
     <div class="main-content">
       <div id="orderTitle" class="orderTitle"></div>
+      <div class="guest-alert-controls">
+        <button id="keepScreenAwake" type="button" aria-pressed="false">Keep screen awake</button>
+        <span id="guestWakeLockStatus"></span>
+        <button id="enablePhoneNotifications" type="button">Enable phone alerts</button>
+        <span id="guestAlertStatus" aria-live="polite"></span>
+      </div>
       <div id="orderContainer" class="orderContainer"></div>
       <div id="summary" class="summary"></div>
     </div>
@@ -396,6 +402,7 @@
   <script src="./js/config.js"></script>
   <script src="./js/notify.js"></script>
   <script src="./js/ui.js"></script>
+  <script src="./js/guestAlerts.js"></script>
   <script>
     function showGuestView(view) {
       const views = {

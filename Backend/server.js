@@ -812,17 +812,21 @@ wss.on('connection', (ws, req) => {
 });
 
 const PORT = process.env.PORT || 3000;
-httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`[Server] DineLink listening on http://0.0.0.0:${PORT}`);
-  console.log(`[Server] SQLite database: ${process.env.DB_PATH || path.join(__dirname, 'dinelink.db')}`);
-});
-
-for (const signal of ['SIGTERM', 'SIGINT']) {
-  process.on(signal, () => {
-    wss.clients.forEach(ws => ws.close());
-    httpServer.close(() => {
-      db.close();
-      process.exit(0);
-    });
+if (require.main === module) {
+  httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log(`[Server] DineLink listening on http://0.0.0.0:${PORT}`);
+    console.log(`[Server] SQLite database: ${process.env.DB_PATH || path.join(__dirname, 'dinelink.db')}`);
   });
+
+  for (const signal of ['SIGTERM', 'SIGINT']) {
+    process.on(signal, () => {
+      wss.clients.forEach(ws => ws.close());
+      httpServer.close(() => {
+        db.close();
+        process.exit(0);
+      });
+    });
+  }
 }
+
+module.exports = { app, db, httpServer, wss };

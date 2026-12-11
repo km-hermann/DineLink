@@ -24,7 +24,9 @@ function initDatabase(options = {}) {
   const dbPath = options.dbPath || process.env.DB_PATH || path.join(__dirname, 'dinelink.db');
   const legacyJsonPath = options.legacyJsonPath !== undefined
     ? options.legacyJsonPath
-    : path.join(__dirname, 'db.json');
+    : process.env.DINELINK_DISABLE_LEGACY_MIGRATION === '1'
+      ? null
+      : path.join(__dirname, 'db.json');
 
   const db = new Database(dbPath);
   db.pragma('journal_mode = WAL');

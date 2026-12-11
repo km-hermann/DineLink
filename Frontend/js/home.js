@@ -4,6 +4,7 @@ let tags = [];
 let currentCategory = "All";
 let lastProductsHash = null;
 let guestSocket = null;
+let guestSocketDisconnected = false;
 
 const pageSize = 20;
 let currentPage = 1;
@@ -98,10 +99,17 @@ function initWebSocket() {
         scope: 'table',
         tableId: `${JSON.parse(localStorage.getItem('tableNumber') || 'null')}_${getSessionId()}`
       }));
+      if (guestSocketDisconnected) {
+        guestSocketDisconnected = false;
+        if (window.guestOrders) window.guestOrders.refresh();
+      }
+    },
+    onclose: () => {
+      guestSocketDisconnected = true;
     },
     onresync: () => {
       fetchDataFromDb();
-      if (window.guestOrders) window.guestOrders.refresh();
+      if (!guestSocketDisconnected && window.guestOrders) window.guestOrders.refresh();
     },
     onmessage: (event) => {
       try {
@@ -161,6 +169,7 @@ function saveWelcomeDetails() {
     return;
   }
 
+  if (window.guestAlerts) window.guestAlerts.activate();
   localStorage.setItem('customerName', JSON.stringify(name));
   localStorage.setItem('tableNumber', JSON.stringify(parseInt(table)));
 

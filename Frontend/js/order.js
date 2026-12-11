@@ -56,6 +56,7 @@ function fetchDataFromDb() {
       try {
         const newHash = JSON.stringify(items);
         if (newHash !== lastOrdersHash) {
+          if (lastOrdersHash !== null && window.guestAlerts) window.guestAlerts.handleOrderUpdate(products, items);
           lastOrdersHash = newHash;
           products = items;
           renderItems();
@@ -79,10 +80,11 @@ window.handleGuestOrderUpdate = function (order) {
   if (!order || String(order.id) !== `${tableNumber}_${sessionId}`) return;
   const newHash = JSON.stringify(order.items);
   if (newHash !== lastOrdersHash) {
+    const alertShown = window.guestAlerts && window.guestAlerts.handleOrderUpdate(products, order.items);
     lastOrdersHash = newHash;
     products = order.items;
     renderItems();
-    if (window.showNotification) showNotification('Order status updated!', 'info');
+    if (!alertShown && window.showNotification) showNotification('Order status updated!', 'info');
   }
 };
 
@@ -354,12 +356,6 @@ async function confirmItemDelivery(orderItemId) {
 
 function handleNotReceived(orderItemId) {
   if (window.showNotification) showNotification('Waitstaff notified. Please wait a moment.', 'info');
-}
-
-async function handlePaid(item) {
-  if (window.showNotification) {
-    showNotification('Please request the bill and pay cash with staff.', 'info');
-  }
 }
 
 function renderItems() {
