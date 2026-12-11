@@ -129,12 +129,13 @@ test('cash payment rejects guests and accepts staff', async () => {
   assert.equal(ready.status, 200);
   assert.equal(ready.body.item.status, 'ready');
 
-  const served = await request(baseUrl, '/orders/confirm-delivery', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tableId: '7_test-session', orderItemId: item.order_id })
-  });
+  const served = await request(
+    baseUrl,
+    `/orders/7_test-session/item/${item.order_id}`,
+    { method: 'PUT', headers: staffHeaders }
+  );
   assert.equal(served.status, 200);
+  assert.equal(served.body.item.status, 'served');
 
   await request(baseUrl, '/orders/request-bill', {
     method: 'POST',
@@ -164,4 +165,51 @@ test('cash payment rejects guests and accepts staff', async () => {
   assert.equal(staffPay.status, 200);
   assert.equal(staffPay.body.amountDue, 1000);
   assert.equal(staffPay.body.changeGiven, 200);
+});
+
+test('guest service requests reach staff and can be acknowledged', async () => {
+  const address = httpServer.address();
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+  const login = await request(baseUrl, '/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'test-admin', password: 'test-password' })
+  });
+  const item = db.prepare("SELECT order_id FROM order_items WHERE parent_order_id='7_test-session'").get();
+
+  const created = await request(baseUrl, '/orders/service-request', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      tableId: '7_test-session',
+      orderItemId: item.order_id,
+      type: 'missing'
+    })
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.request.status, 'open');
+  assert.equal(created.body.request.type, 'missing');
+
+  const duplicate = await request(baseUrl, '/orders/service-request', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      tableId: '7_test-session',
+      orderItemId: item.order_id,
+      type: 'missing'
+    })
+  });
+  assert.equal(duplicate.status, 200);
+  assert.equal(duplicate.body.duplicate, true);
+
+  const resolved = await request(baseUrl, `/orders/service-request/${created.body.request.id}/resolve`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${login.body.token}`
+    },
+    body: '{}'
+  });
+  assert.equal(resolved.status, 200);
+  assert.equal(resolved.body.request.status, 'resolved');
 });

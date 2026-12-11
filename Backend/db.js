@@ -149,6 +149,17 @@ function initDatabase(options = {}) {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS service_requests (
+      id TEXT PRIMARY KEY,
+      table_id TEXT NOT NULL,
+      order_item_id TEXT,
+      type TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at TEXT NOT NULL,
+      resolved_at TEXT,
+      resolved_by TEXT
+    );
+
     CREATE TABLE IF NOT EXISTS idempotency_keys (
       key TEXT PRIMARY KEY,
       scope TEXT NOT NULL,

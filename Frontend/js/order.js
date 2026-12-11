@@ -195,38 +195,23 @@ function createStepperHTML(status) {
   return stepper;
 }
 
-const deliveryTimers = new Map(); // orderId -> timeoutId
-
 function updateItemActions(container, item) {
 
   container.innerHTML = '';
 
-  // Clear existing timer if any
-  if (deliveryTimers.has(item.orderId)) {
-    clearTimeout(deliveryTimers.get(item.orderId));
-    deliveryTimers.delete(item.orderId);
-  }
-
   if (item.status === 'ready') {
-    // Show "Ready" status initially
     const statusBtn = document.createElement("button");
     statusBtn.className = "statusButton ready";
     statusBtn.innerHTML = `<svg class="anim-ready" xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg> Ready`;
     container.appendChild(statusBtn);
 
-    // Set 15s timer to show prompt
-    const timerId = setTimeout(() => {
-      container.innerHTML = `
-        <div class="received-prompt">
-          <p>Received?</p>
-          <div class="prompt-btns">
-            <button class="btn-yes" onclick="confirmItemDelivery('${item.orderId}')">Yes</button>
-            <button class="btn-no" onclick="handleNotReceived('${item.orderId}')">No</button>
-          </div>
-        </div>
-      `;
-    }, 15000);
-    deliveryTimers.set(item.orderId, timerId);
+    const serviceActions = document.createElement("div");
+    serviceActions.className = "table-service-actions";
+    serviceActions.innerHTML = `
+      <button type="button" class="waiter-btn" onclick="handleWaiterRequest('${item.orderId}')">Call waiter</button>
+      <button type="button" class="missing-btn" onclick="handleNotReceived('${item.orderId}')">Item missing</button>
+    `;
+    container.appendChild(serviceActions);
 
   } else if (item.status === 'served') {
     const statusBtn = document.createElement("button");
@@ -335,27 +320,40 @@ window.closeCancelPopUp = () => {
   }
 };
 
-async function confirmItemDelivery(orderItemId) {
+async function createServiceRequest(orderItemId, type) {
   try {
-    const resp = await fetch(getBackendUrl('/orders/confirm-delivery'), {
+    const res = await fetch(getBackendUrl('/orders/service-request'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         tableId: `${tableNumber}_${sessionId}`,
-        orderItemId: orderItemId
+        orderItemId,
+        type
       })
     });
-
-    if (resp.ok) {
-      if (window.showNotification) showNotification('Confirmed. Enjoy your meal!', 'success');
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not contact the waiter');
+    if (window.showNotification) {
+      showNotification(
+        data.duplicate
+          ? 'Your existing request is still with the staff.'
+          : type === 'missing'
+            ? 'Missing item reported. A staff member has been alerted.'
+            : 'Waiter requested. Please wait at your table.',
+        'info'
+      );
     }
   } catch (err) {
-    console.error('Confirmation failed:', err);
+    if (window.showNotification) showNotification(err.message || 'Could not contact the waiter.', 'danger');
   }
 }
 
+function handleWaiterRequest(orderItemId) {
+  createServiceRequest(orderItemId, 'waiter');
+}
+
 function handleNotReceived(orderItemId) {
-  if (window.showNotification) showNotification('Waitstaff notified. Please wait a moment.', 'info');
+  createServiceRequest(orderItemId, 'missing');
 }
 
 function renderItems() {
@@ -754,7 +752,7 @@ window.guestOrders = {
   refresh: fetchDataFromDb,
   render: renderItems
 };
-window.confirmItemDelivery = confirmItemDelivery;
+window.handleWaiterRequest = handleWaiterRequest;
 window.handleNotReceived = handleNotReceived;
 window.openPaymentModal = openPaymentModal;
 window.handlePayBill = handlePayBill;

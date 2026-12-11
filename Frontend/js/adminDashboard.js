@@ -6,6 +6,34 @@ const renderedInventory = new Map(); // productId -> DOM node
 const renderedTopProducts = new Map(); // productName -> DOM node
 let tags = [];
 let feedbacks = [];
+let serviceRequests = [];
+let adminAudioContext = null;
+
+function unlockAdminAudio() {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) return;
+    if (!adminAudioContext) adminAudioContext = new AudioContextConstructor();
+    if (adminAudioContext.state === 'suspended') adminAudioContext.resume().catch(() => {});
+}
+
+function playAdminBeep(kind = 'pending') {
+    if (!adminAudioContext || adminAudioContext.state !== 'running') return;
+    const now = adminAudioContext.currentTime;
+    const oscillator = adminAudioContext.createOscillator();
+    const gain = adminAudioContext.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(kind === 'service' ? 660 : 520, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(kind === 'service' ? 0.22 : 0.16, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + (kind === 'service' ? 0.5 : 0.3));
+    oscillator.connect(gain);
+    gain.connect(adminAudioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + (kind === 'service' ? 0.5 : 0.3));
+}
+
+window.addEventListener('pointerdown', unlockAdminAudio, { once: true, capture: true });
+window.addEventListener('keydown', unlockAdminAudio, { once: true, capture: true });
 
 // Initialization
 document.addEventListener('DOMContentLoaded', () => {
@@ -92,12 +120,13 @@ function setupEventListeners() {
 
 async function fetchInitialData() {
     try {
-        const [pRes, oRes, hRes, tRes, fRes] = await Promise.all([
+        const [pRes, oRes, hRes, tRes, fRes, sRes] = await Promise.all([
             fetch(getBackendUrl('/products')),
             fetch(getBackendUrl('/orders')),
             fetch(getBackendUrl('/history')),
             fetch(getBackendUrl('/tags')),
-            fetch(getBackendUrl('/feedback'))
+            fetch(getBackendUrl('/feedback')),
+            fetch(getBackendUrl('/service-requests'))
         ]);
 
         products = await pRes.json();
@@ -105,6 +134,7 @@ async function fetchInitialData() {
         window.history_data = await hRes.json();
         tags = await tRes.json();
         feedbacks = await fRes.json();
+        serviceRequests = sRes.ok ? await sRes.json() : [];
 
         renderTab('overview');
     } catch (err) {
@@ -149,9 +179,15 @@ function initWebSocket() {
                 let changed = false;
 
                 if (message.type === 'order_update') {
+                    const existing = orders.find(o => String(o.id) === String(message.data.id));
+                    const hasNewPendingItem = message.data.items && message.data.items.some(item =>
+                        item.status === 'pending' &&
+                        (!existing || !existing.items.some(oldItem => oldItem.orderId === item.orderId))
+                    );
                     const idx = orders.findIndex(o => String(o.id) === String(message.data.id));
                     if (idx !== -1) orders[idx] = message.data;
                     else orders.push(message.data);
+                    if (hasNewPendingItem) playAdminBeep('pending');
                     changed = true;
                 } else if (message.type === 'order_delete') {
                     orders = orders.filter(o => String(o.id) !== String(message.data.id));
@@ -172,6 +208,12 @@ function initWebSocket() {
                     changed = true;
                 } else if (message.type === 'feedback_update') {
                     feedbacks = message.data;
+                    changed = true;
+                } else if (message.type === 'service_request_update') {
+                    const idx = serviceRequests.findIndex(request => String(request.id) === String(message.data.id));
+                    if (idx !== -1) serviceRequests[idx] = message.data;
+                    else serviceRequests.push(message.data);
+                    if (message.data.status === 'open') playAdminBeep('service');
                     changed = true;
                 }
 
@@ -309,6 +351,36 @@ function calculateOverviewStats() {
 }
 
 // 2. LIVE ORDERS
+function getOpenServiceRequestMarkup(orderId) {
+    const openRequests = serviceRequests.filter(request =>
+        request.status === 'open' && String(request.tableId) === String(orderId)
+    );
+    if (!openRequests.length) return '';
+
+    return openRequests.map(request => `
+        <div class="service-request-alert" role="alert">
+            <div>
+                <strong>${request.type === 'missing' ? 'Item missing / not received' : 'Waiter requested'}</strong>
+                ${request.orderItemId ? `<span>For item: ${request.orderItemId.slice(-6)}</span>` : ''}
+            </div>
+            <button type="button" onclick="resolveServiceRequest('${request.id}')">Acknowledge</button>
+        </div>
+    `).join('');
+}
+
+async function resolveServiceRequest(requestId) {
+    try {
+        const res = await fetch(getBackendUrl(`/orders/service-request/${requestId}/resolve`), {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}'
+        });
+        if (res.ok && window.showNotification) showNotification('Service request acknowledged', 'success');
+    } catch (err) {
+        console.error('Could not acknowledge service request:', err);
+    }
+}
+
 function renderOrders(filter = '') {
     const container = document.getElementById('adminOrdersList');
 
@@ -343,7 +415,9 @@ function renderOrders(filter = '') {
             const meta = section.querySelector('.header-meta');
             const orderTime = new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-            grid.innerHTML = itemsToShow.map(item => createOrderItemHTML(item, orderId)).join('');
+            grid.innerHTML =
+                getOpenServiceRequestMarkup(orderId) +
+                itemsToShow.map(item => createOrderItemHTML(item, orderId)).join('');
             if (summary) summary.innerHTML = `<span>${totalItems} items</span> • <strong>${totalPrice.toLocaleString()} CFA</strong>`;
             if (meta) meta.innerHTML = `
                 <span class="order-time-stamp">#${orderId.slice(-4)}</span>
@@ -375,6 +449,7 @@ function renderOrders(filter = '') {
                     </div>
                 </div>
                 <div class="itemsGrid">
+                    ${getOpenServiceRequestMarkup(orderId)}
                     ${itemsToShow.map(item => createOrderItemHTML(item, orderId)).join('')}
                 </div>
             `;
@@ -481,7 +556,7 @@ async function changeItemStatus(orderItemId) {
     let nextStatus = item.status;
     if (item.status === 'pending') nextStatus = 'cooking';
     else if (item.status === 'cooking') nextStatus = 'ready';
-    else if (item.status === 'ready') return; // Guest confirms receipt
+    else if (item.status === 'ready') nextStatus = 'served';
     else if (item.status === 'served') return;
     else if (item.status === 'awaiting_cash') return;
 

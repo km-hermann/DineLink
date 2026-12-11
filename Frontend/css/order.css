@@ -392,6 +392,32 @@
   border: 1.5px dashed rgba(0, 151, 167, 0.3) !important;
 }
 
+#ordersView .table-service-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+#ordersView .table-service-actions button {
+  border: 0;
+  border-radius: 12px;
+  padding: 9px 12px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#ordersView .waiter-btn {
+  color: #006c75;
+  background: #dff7f8;
+}
+
+#ordersView .missing-btn {
+  color: #a43c2c;
+  background: #fff0ed;
+}
+
 #ordersView .statusButton.delivered {
   color: #2196F3 !important;
   background: rgba(33, 150, 243, 0.14) !important;

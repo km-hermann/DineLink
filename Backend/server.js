@@ -99,6 +99,16 @@ function readFeedback() {
   `).all();
 }
 
+function readServiceRequests() {
+  return db.prepare(`
+    SELECT id, table_id AS tableId, order_item_id AS orderItemId,
+           type, status, created_at AS createdAt,
+           resolved_at AS resolvedAt, resolved_by AS resolvedBy
+    FROM service_requests
+    ORDER BY created_at DESC
+  `).all();
+}
+
 app.post('/login', (req, res) => {
   const username = typeof req.body.username === 'string' ? req.body.username.trim() : '';
   const password = typeof req.body.password === 'string' ? req.body.password : '';
@@ -252,7 +262,9 @@ app.put('/orders/:orderId/item/:itemId', auth.requireAdmin, (req, res) => {
     ? 'cooking'
     : item.status === 'cooking'
       ? 'ready'
-      : null;
+      : item.status === 'ready'
+        ? 'served'
+        : null;
   if (!nextStatus) return res.status(409).json({ error: `Cannot advance status from ${item.status}` });
   db.prepare(`UPDATE order_items SET status=?, status_at=? WHERE order_id=?`)
     .run(nextStatus, nowIso(), item.order_id);
@@ -406,30 +418,86 @@ app.post('/orders', (req, res) => {
   }
 });
 
-app.post('/orders/confirm-delivery', (req, res) => {
+app.post('/orders/service-request', (req, res) => {
   const tableId = typeof req.body.tableId === 'string' ? req.body.tableId : '';
   const orderItemId = typeof req.body.orderItemId === 'string' ? req.body.orderItemId : '';
-  if (!tableId || !orderItemId) {
-    return res.status(400).json({ error: 'Table and order item are required' });
+  const type = req.body.type === 'missing' ? 'missing' : 'waiter';
+
+  if (!tableId) return res.status(400).json({ error: 'Table is required' });
+
+  const order = db.prepare(`SELECT id FROM orders WHERE id=?`).get(tableId);
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+
+  if (orderItemId) {
+    const item = db.prepare(`
+      SELECT order_id, status FROM order_items
+      WHERE order_id=? AND parent_order_id=? AND archived_at IS NULL
+    `).get(orderItemId, tableId);
+    if (!item) return res.status(404).json({ error: 'Order item not found' });
   }
 
-  const item = db.prepare(`
-    SELECT oi.*
-    FROM order_items oi
-    JOIN orders o ON o.id=oi.parent_order_id
-    WHERE o.id=? AND oi.order_id=? AND oi.archived_at IS NULL
-  `).get(tableId, orderItemId);
+  const stamp = nowIso();
+  const existing = db.prepare(`
+    SELECT id FROM service_requests
+    WHERE table_id=? AND status='open'
+      AND ((?='' AND order_item_id IS NULL) OR (?!='' AND order_item_id=?))
+      AND type=?
+  `).get(tableId, orderItemId, orderItemId, orderItemId, type);
 
-  if (!item) return res.status(404).json({ error: 'Item not found' });
-  if (item.status !== 'ready') {
-    return res.status(409).json({ error: `Cannot confirm an item in ${item.status} status` });
+  if (existing) {
+    const request = db.prepare(`
+      SELECT id, table_id AS tableId, order_item_id AS orderItemId,
+             type, status, created_at AS createdAt,
+             resolved_at AS resolvedAt, resolved_by AS resolvedBy
+      FROM service_requests WHERE id=?
+    `).get(existing.id);
+    return res.json({ success: true, request, duplicate: true });
   }
 
-  db.prepare(`UPDATE order_items SET status='served', status_at=? WHERE order_id=?`)
-    .run(nowIso(), orderItemId);
-  const order = readOrders().find(o => o.id === tableId);
-  broadcastChange('order_update', order);
-  res.json({ success: true, message: 'Confirmed. Enjoy your meal!' });
+  const id = makeId('service');
+  db.prepare(`
+    INSERT INTO service_requests (
+      id, table_id, order_item_id, type, status, created_at, resolved_at, resolved_by
+    ) VALUES (?, ?, ?, ?, 'open', ?, NULL, NULL)
+  `).run(id, tableId, orderItemId || null, type, stamp);
+
+  const request = db.prepare(`
+    SELECT id, table_id AS tableId, order_item_id AS orderItemId,
+           type, status, created_at AS createdAt,
+           resolved_at AS resolvedAt, resolved_by AS resolvedBy
+    FROM service_requests WHERE id=?
+  `).get(id);
+
+  broadcastChange('service_request_update', request);
+  res.status(201).json({ success: true, request, duplicate: false });
+});
+
+app.patch('/orders/service-request/:id/resolve', auth.requireAdmin, (req, res) => {
+  const request = db.prepare(`SELECT * FROM service_requests WHERE id=?`)
+    .get(String(req.params.id));
+  if (!request) return res.status(404).json({ error: 'Service request not found' });
+  if (request.status !== 'open') return res.status(409).json({ error: 'Service request already resolved' });
+
+  const stamp = nowIso();
+  db.prepare(`
+    UPDATE service_requests
+    SET status='resolved', resolved_at=?, resolved_by=?
+    WHERE id=? AND status='open'
+  `).run(stamp, req.staff.username, request.id);
+
+  const updated = db.prepare(`
+    SELECT id, table_id AS tableId, order_item_id AS orderItemId,
+           type, status, created_at AS createdAt,
+           resolved_at AS resolvedAt, resolved_by AS resolvedBy
+    FROM service_requests WHERE id=?
+  `).get(request.id);
+
+  broadcastChange('service_request_update', updated);
+  res.json({ success: true, request: updated });
+});
+
+app.get('/service-requests', auth.requireAdmin, (req, res) => {
+  res.json(readServiceRequests());
 });
 
 app.post('/orders/pay', auth.requireAdmin, (req, res) => {
@@ -686,6 +754,10 @@ function eventIsVisibleToClient(event, client) {
     return true;
   }
 
+  if (event.type === 'service_request_update') {
+    return String(event.data && event.data.tableId || '') === String(client.tableId || '');
+  }
+
   if (event.type === 'order_update' || event.type === 'order_delete') {
     const eventTableId = event.type === 'order_update'
       ? event.data && event.data.id
@@ -750,6 +822,9 @@ app.get('/sync', (req, res) => {
     if (event.type === 'order_update' || event.type === 'order_delete') {
       const eventTableId = event.data && event.data.id;
       return String(eventTableId || '') === tableId;
+    }
+    if (event.type === 'service_request_update') {
+      return String(event.data && event.data.tableId || '') === tableId;
     }
     return ['product_update', 'product_delete', 'tags_update'].includes(event.type);
   });

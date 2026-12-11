@@ -599,6 +599,39 @@ body {
     gap: 16px;
 }
 
+.service-request-alert {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid #f4a261;
+    background: #fff7ed;
+    color: #8a3b12;
+}
+
+.service-request-alert div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.service-request-alert span {
+    font-size: 0.78rem;
+    color: #a36443;
+}
+
+.service-request-alert button {
+    border: 0;
+    border-radius: 10px;
+    padding: 9px 12px;
+    background: #e67e22;
+    color: white;
+    font-weight: 800;
+    cursor: pointer;
+}
+
 .orderItem {
     display: flex;
     flex-direction: column;
