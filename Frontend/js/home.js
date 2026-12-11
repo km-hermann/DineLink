@@ -505,6 +505,7 @@ function addToCart(productId, qtyToAdd = 1) {
 
   localStorage.setItem(`cart`, JSON.stringify(items));
   updateCartCountDisplay();
+  if (window.cartView) window.cartView.render();
   showAddToCartNotification(product.name);
 }
 

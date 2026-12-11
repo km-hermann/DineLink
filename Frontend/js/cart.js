@@ -2,8 +2,16 @@
 let products = [];
 function setItemsFromLocalStorage() {
   const storageItems = localStorage.getItem(`cart`);
-  if (storageItems) {
-    products = JSON.parse(storageItems);
+  if (!storageItems) {
+    products = [];
+    return;
+  }
+
+  try {
+    const parsed = JSON.parse(storageItems);
+    products = Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    products = [];
   }
 }
 
@@ -75,6 +83,7 @@ const summaryTotalEl = document.getElementById("summaryTotal");
 const cartCountHeader = document.getElementById("cartCount");
 
 function renderItems() {
+  setItemsFromLocalStorage();
   cartList.innerHTML = "";
   let totalPrice = 0;
   let totalQty = 0;
