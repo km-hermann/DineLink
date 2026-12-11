@@ -66,51 +66,22 @@ function fetchDataFromDb() {
 }
 fetchDataFromDb();
 
-// Initialize WebSocket for real-time order updates
-function initWebSocket() {
-  const ws = connectWebSocket({
-    onopen: () => {
-      console.log('[WebSocket] Connected to backend for live order updates');
-      ws.send(JSON.stringify({
-        type: 'subscribe',
-        scope: 'table',
-        tableId: `${tableNumber}_${sessionId}`
-      }));
-    },
-    onresync: () => {
-      fetchDataFromDb();
-    },
-    onmessage: (event) => {
-      try {
-        const message = JSON.parse(event.data);
-        if (message.type === 'order_update') {
-          const order = message.data;
-          if (String(order.id) === `${tableNumber}_${sessionId}`) {
-            const newHash = JSON.stringify(order.items);
-            if (newHash !== lastOrdersHash) {
-              lastOrdersHash = newHash;
-              products = order.items;
-              renderItems();
-              if (window.showNotification) showNotification('Order status updated!', 'info');
-            }
-          }
-        } else if (message.type === 'order_delete') {
-          if (String(message.data.id) === `${tableNumber}_${sessionId}`) {
-            products = [];
-            renderItems();
-          }
-        }
-      } catch (err) {
-        console.error('[WebSocket] Message parsing error:', err);
-      }
-    },
-    onerror: (err) => {
-      console.error('[WebSocket] Connection error:', err);
-    },
-  });
-}
+window.handleGuestOrderUpdate = function (order) {
+  if (!order || String(order.id) !== `${tableNumber}_${sessionId}`) return;
+  const newHash = JSON.stringify(order.items);
+  if (newHash !== lastOrdersHash) {
+    lastOrdersHash = newHash;
+    products = order.items;
+    renderItems();
+    if (window.showNotification) showNotification('Order status updated!', 'info');
+  }
+};
 
-initWebSocket();
+window.handleGuestOrderDelete = function (orderId) {
+  if (String(orderId) !== `${tableNumber}_${sessionId}`) return;
+  products = [];
+  renderItems();
+};
 
 const ordertList = document.getElementById("orderContainer");
 const orderSummary = document.getElementById("summary");

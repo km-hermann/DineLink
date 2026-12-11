@@ -8,6 +8,12 @@
   <link rel="icon" href="favicon.png" type="image/png" />
   <link rel="shortcut icon" href="./img/logo3.png" type="image/x-icon" />
   <link rel="stylesheet" href="./css/home.css" />
+  <link rel="stylesheet" href="./css/cart.css" />
+  <link rel="stylesheet" href="./css/order.css" />
+  <style>
+    .guest-view[hidden] { display: none !important; }
+    .guest-nav-button { background: none; border: 0; cursor: pointer; font: inherit; }
+  </style>
 </head>
 
 <body>
@@ -19,14 +25,14 @@
       </a>
       <nav class="nav">
         <button id="closeMenu" class="close-menu-btn" aria-label="Close menu">&times;</button>
-        <a class="nav-link active homeNav" href="home.html">Home</a>
-        <a class="nav-link" href="order.html">Orders</a>
-        <a class="nav-link cartNav" href="cart.html">Cart</a>
+        <button class="nav-link guest-nav-button active homeNav" type="button" onclick="showGuestView('menu')">Home</button>
+        <button class="nav-link guest-nav-button" type="button" onclick="showGuestView('orders')">Orders</button>
+        <button class="nav-link guest-nav-button cartNav" type="button" onclick="showGuestView('cart')">Cart</button>
       </nav>
       <div class="header-actions">
         <button class="new-user-btn" onclick="handleNewClient()">New User</button>
         <div class="cartLogoContainer">
-          <a class="cartLink" href="cart.html">
+          <button class="cartLink guest-nav-button" type="button" onclick="showGuestView('cart')">
             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
               class="header-cart-svg">
@@ -35,7 +41,7 @@
               <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
             </svg>
             <span id="cartCount"></span>
-          </a>
+          </button>
         </div>
         <button id="menuToggle" class="menu-toggle" aria-label="Toggle menu" aria-expanded="false">☰</button>
       </div>
@@ -121,6 +127,7 @@
     </div>
   </div>
 
+  <section id="menuView" class="guest-view">
   <div class="main-content">
     <section class="hero-section">
       <div class="hero-content">
@@ -201,6 +208,168 @@
 
     <div id="foodList" class="foodList"></div>
   </div>
+  </section>
+
+  <section id="cartView" class="guest-view" hidden>
+    <div class="main-content">
+      <div class="cart-header-section">
+        <h1>Shopping Cart</h1>
+        <p>Review your selection and proceed to checkout.</p>
+      </div>
+      <div class="cart-main-layout">
+        <div class="cart-items-section">
+          <div id="cartContainer" class="cartContainer"></div>
+          <div id="emptyCartImage" class="empty-cart-container">
+            <p class="empty-text">Your cart is empty</p>
+            <button type="button" class="browse-btn" onclick="showGuestView('menu')">Browse Menu</button>
+          </div>
+        </div>
+        <div class="cart-summary-section" id="cartSummarySection">
+          <div class="summary-card">
+            <h3>Order Summary</h3>
+            <div class="summary-details">
+              <div class="summary-line"><span>Subtotal</span><span id="subtotalAmount">0 CFA</span></div>
+              <div class="summary-line"><span>Items</span><span id="totalItemsCount">0</span></div>
+              <div class="summary-line fee"><span>Service Fee</span><span>Free</span></div>
+              <div class="summary-divider"></div>
+              <div class="summary-line total"><span>Total</span><span id="summaryTotal">0 CFA</span></div>
+            </div>
+            <div class="summary-actions">
+              <button id="orderButton" class="orderButton" onclick="openPopUp()">Proceed to Checkout</button>
+              <button id="emptyCartButton" class="emptyCartButton" onclick="openPopUp3()">Empty Cart</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="popup" class="popup">
+      <div id="popupContent" class="popupContent">
+        <span class="close" onclick="closePopUp()">&times;</span>
+        <h2>Order Confirmation</h2>
+        <p>Are you sure you want to proceed with the order?</p>
+        <div id="orderSummary" class="orderSummary"></div>
+        <div id="totalAmount" class="totalAmount"></div>
+        <div class="modal-actions">
+          <button class="confirmButton" onclick="handleCheckoutConfirm()">Confirm</button>
+          <button class="cancelButton" onclick="closePopUp()">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="getTableNumberModal" class="popup2">
+      <form id="getTableNumberContent" class="popup2Content" onsubmit="event.preventDefault(); confirmTableNumber();">
+        <span class="close" onclick="closeGetNumberModal()">&times;</span>
+        <h2>Checkout Details</h2>
+        <div class="input-group"><label for="cName">Customer Name</label><input type="text" id="cName" required></div>
+        <div class="input-group"><label for="tNumber">Table Number</label><input type="number" id="tNumber" required></div>
+        <button type="submit" class="okButton">Complete Order</button>
+      </form>
+    </div>
+
+    <div id="popup2" class="popup2">
+      <div id="popup2Content" class="popup2Content">
+        <span class="close" onclick="closePopUp2()">&times;</span>
+        <h2>Order Placed!</h2>
+        <p>Your delicious meal is being prepared.</p>
+        <button class="okButton" onclick="showGuestView('orders')">Track My Order</button>
+      </div>
+    </div>
+
+    <div id="popup3" class="popup">
+      <div id="popup3Content" class="popupContent">
+        <span class="close" onclick="closePopUp3()">&times;</span>
+        <h2>Clear Cart?</h2>
+        <p>Are you sure you want to remove all items from your cart?</p>
+        <div class="modal-actions">
+          <button class="confirmButton" onclick="emptyCart()">Yes, Clear It</button>
+          <button class="cancelButton" onclick="closePopUp3()">No, Keep Them</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="popup4" class="popup2">
+      <div id="popup4Content" class="popup2Content">
+        <span class="close" onclick="closePopUp4()">&times;</span>
+        <h2>Cart Emptied</h2>
+        <p>Your cart is now fresh and ready for new items.</p>
+        <button class="okButton" onclick="closePopUp4()">Back to Menu</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="ordersView" class="guest-view" hidden>
+    <div class="main-content">
+      <div id="orderTitle" class="orderTitle"></div>
+      <div id="orderContainer" class="orderContainer"></div>
+      <div id="summary" class="summary"></div>
+    </div>
+
+    <div id="errorPopup1" class="popup">
+      <div id="errorPopup1Content" class="popupContent">
+        <span class="close" onclick="closeErrorPopUp1()">&times;</span>
+        <p>Network response was not ok</p>
+        <button class="okButton error" onclick="closeErrorPopUp1()">OK</button>
+      </div>
+    </div>
+    <div id="errorPopup2" class="popup">
+      <div id="errorPopup2Content" class="popupContent">
+        <span class="close" onclick="closeErrorPopUp2()">&times;</span>
+        <p>There has been a problem with your fetch operation</p>
+        <button class="okButton error" onclick="closeErrorPopUp2()">OK</button>
+      </div>
+    </div>
+
+    <div id="cancelPopup" class="popup">
+      <div id="cancelPopupContent" class="popupContent">
+        <span class="close" onclick="closeCancelPopUp()">&times;</span>
+        <p id="cancelText">Are you sure you want to cancel this order?</p>
+        <div class="popup-actions">
+          <button class="okButton error" id="confirmCancelBtn">Yes, Cancel</button>
+          <button class="cancelButton" onclick="closeCancelPopUp()">No, Keep it</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="paymentModal" class="popup">
+      <div id="paymentModalContent" class="popupContent payment-summary">
+        <span class="close" onclick="closePaymentModal()">&times;</span>
+        <h2 class="modal-title">Order Summary</h2>
+        <div id="billItems" class="bill-items"></div>
+        <div class="bill-total-row"><span>Total Amount</span><span id="billTotal">0CFA</span></div>
+        <div class="payment-methods">
+          <h3>Payment Method</h3>
+          <div class="method-options">
+            <label class="method-card active">
+              <input type="radio" name="paymentMethod" value="Cash" checked>
+              <div class="method-info"><span class="method-name">Cash Payment</span><span class="method-note">Pay at the counter</span></div>
+            </label>
+          </div>
+        </div>
+        <div class="popup-actions payment-actions">
+          <button class="pay-btn" onclick="handlePayBill()">Request Bill</button>
+          <button class="cancelButton" onclick="closePaymentModal()">Back</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="ratingModal" class="popup">
+      <div id="ratingModalContent" class="popupContent rating-summary">
+        <span class="close" onclick="closeRatingModal()">&times;</span>
+        <h2 class="modal-title">Rate Your Experience</h2>
+        <p class="rating-subtitle">How was your DineLink experience today?</p>
+        <div class="star-rating" id="starRating">
+          <span class="star" data-value="1">&#9733;</span>
+          <span class="star" data-value="2">&#9733;</span>
+          <span class="star" data-value="3">&#9733;</span>
+          <span class="star" data-value="4">&#9733;</span>
+          <span class="star" data-value="5">&#9733;</span>
+        </div>
+        <textarea id="ratingComment" class="rating-comment" placeholder="Any additional comments? (Optional)"></textarea>
+        <button class="pay-btn submit-rating-btn" onclick="submitRating()">Submit Review</button>
+      </div>
+    </div>
+  </section>
 
   <div id="productModal" class="modal-overlay">
     <div class="product-modal-content glass">
@@ -211,25 +380,8 @@
     </div>
   </div>
 
-  <div id="errorPopup1" class="popup">
-    <div id="popup1Content" class="popupContent">
-      <span class="close" onclick="closeErrorPopUp1()">&times;</span>
-      <img src="./img/error.png" alt="" />
-      <p>Network response was not ok</p>
-      <button class="okButton error" onclick="closeErrorPopUp1()">OK</button>
-    </div>
-  </div>
-
-  <div id="errorPopup2" class="popup">
-    <div id="popup2Content" class="popupContent">
-      <span class="close" onclick="closeErrorPopUp2()">&times;</span>
-      <img src="./img/error.png" alt="" />
-      <p>There has been a problem with your fetch operation</p>
-      <button class="okButton error" onclick="closeErrorPopUp2()">OK</button>
-    </div>
-  </div>
   <!-- Floating Cart Button -->
-  <a href="cart.html" id="floatingCart" class="floating-cart">
+  <button type="button" onclick="showGuestView('cart')" id="floatingCart" class="floating-cart">
     <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="8" cy="21" r="1" />
@@ -237,12 +389,42 @@
       <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
     </svg>
     <span id="floatingCartCount" class="cart-badge">0</span>
-  </a>
+  </button>
 
   <script src="./js/config.js"></script>
   <script src="./js/notify.js"></script>
   <script src="./js/ui.js"></script>
+  <script>
+    function showGuestView(view) {
+      const views = {
+        menu: document.getElementById('menuView'),
+        cart: document.getElementById('cartView'),
+        orders: document.getElementById('ordersView')
+      };
+      Object.entries(views).forEach(([name, element]) => {
+        if (element) element.hidden = name !== view;
+      });
+      document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
+      const active = document.querySelector(view === 'menu'
+        ? '.homeNav'
+        : view === 'cart'
+          ? '.cartNav'
+          : '.nav-link[onclick*="orders"]');
+      if (active) active.classList.add('active');
+      history.replaceState(null, '', `home.html?view=${view}`);
+      window.scrollTo(0, 0);
+      if (view === 'cart' && typeof renderItems === 'function') renderItems();
+      if (view === 'orders' && typeof fetchDataFromDb === 'function') fetchDataFromDb();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const requested = new URLSearchParams(location.search).get('view');
+      showGuestView(['menu', 'cart', 'orders'].includes(requested) ? requested : 'menu');
+    });
+  </script>
   <script src="./js/home.js"></script>
+  <script src="./js/cart.js"></script>
+  <script src="./js/order.js"></script>
 </body>
 
 </html>

@@ -3,6 +3,7 @@ let popularProducts = [];
 let tags = [];
 let currentCategory = "All";
 let lastProductsHash = null;
+let guestSocket = null;
 
 const pageSize = 20;
 let currentPage = 1;
@@ -120,10 +121,15 @@ function initWebSocket() {
           tags = message.data;
           renderDiscoveryTabs();
           renderFoods(searchInput.value);
+        } else if (message.type === 'order_update' && window.handleGuestOrderUpdate) {
+          window.handleGuestOrderUpdate(message.data);
+        } else if (message.type === 'order_delete' && window.handleGuestOrderDelete) {
+          window.handleGuestOrderDelete(message.data && message.data.id);
         }
       } catch (err) { console.error(err); }
     }
   });
+  guestSocket = ws;
 }
 initWebSocket();
 
@@ -159,6 +165,13 @@ function saveWelcomeDetails() {
 
   closeWelcomeModal();
   updateDynamicGreeting();
+  if (guestSocket && guestSocket.readyState === WebSocket.OPEN) {
+    guestSocket.send(JSON.stringify({
+      type: 'subscribe',
+      scope: 'table',
+      tableId: `${parseInt(table, 10)}_${getSessionId()}`
+    }));
+  }
   if (window.showNotification) showNotification(`Welcome, ${name}! Enjoy your meal.`, 'success');
 }
 
