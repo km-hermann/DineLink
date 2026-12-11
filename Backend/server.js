@@ -85,7 +85,7 @@ function readHistory() {
            o.session_id AS sessionId
     FROM order_items oi
     JOIN orders o ON o.id = oi.parent_order_id
-    WHERE oi.archived_at IS NOT NULL
+    WHERE oi.archived_at IS NOT NULL OR oi.status='paid'
     ORDER BY oi.archived_at DESC
   `).all();
 }
@@ -433,7 +433,144 @@ app.post('/orders/confirm-delivery', (req, res) => {
 });
 
 app.post('/orders/pay', auth.requireAdmin, (req, res) => {
-  res.status(503).json({ error: 'Staff payment collection is handled in the next implementation step' });
+  const tableId = typeof req.body.tableId === 'string' ? req.body.tableId : '';
+  const amountReceived = Math.round(Number(req.body.amountReceived));
+  const idempotencyKey = String(
+    req.headers['x-idempotency-key'] || req.body.idempotencyKey || ''
+  ).trim();
+
+  if (!tableId) return res.status(400).json({ error: 'Table is required' });
+  if (!Number.isFinite(amountReceived) || amountReceived < 0) {
+    return res.status(400).json({ error: 'Valid cash amount is required' });
+  }
+  if (!idempotencyKey) {
+    return res.status(400).json({ error: 'Idempotency key is required' });
+  }
+
+  const existingKey = db.prepare(`
+    SELECT status_code, response_json
+    FROM idempotency_keys
+    WHERE key=? AND scope='record_cash'
+  `).get(idempotencyKey);
+  if (existingKey) {
+    return res.status(existingKey.status_code).json(JSON.parse(existingKey.response_json));
+  }
+
+  try {
+    const result = db.transaction(() => {
+      const order = db.prepare(`SELECT * FROM orders WHERE id=?`).get(tableId);
+      if (!order) throw Object.assign(new Error('Order not found'), { status: 404 });
+
+      const items = db.prepare(`
+        SELECT * FROM order_items
+        WHERE parent_order_id=? AND status='awaiting_cash' AND archived_at IS NULL
+      `).all(tableId);
+      if (items.length === 0) {
+        throw Object.assign(new Error('No bill is awaiting cash'), { status: 409 });
+      }
+
+      const amountDue = items.reduce((total, item) => total + item.line_total, 0);
+      if (amountReceived < amountDue) {
+        throw Object.assign(
+          new Error(`Amount received is less than amount due: ${amountDue} CFA`),
+          { status: 409, code: 'INSUFFICIENT_CASH' }
+        );
+      }
+
+      const stamp = nowIso();
+      const paymentId = makeId('payment');
+      db.prepare(`
+        INSERT INTO payments (
+          id, order_id, table_number, amount_due, amount_received,
+          change_given, method, recorded_by, business_day_id, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'cash', ?, ?, ?)
+      `).run(
+        paymentId,
+        tableId,
+        order.table_number,
+        amountDue,
+        amountReceived,
+        amountReceived - amountDue,
+        req.staff.username,
+        null,
+        stamp
+      );
+
+      db.prepare(`
+        UPDATE order_items
+        SET status='paid', status_at=?, paid_at=?
+        WHERE parent_order_id=? AND status='awaiting_cash' AND archived_at IS NULL
+      `).run(stamp, stamp, tableId);
+
+      db.prepare(`UPDATE tabs SET status='closed', closed_at=? WHERE id=?`)
+        .run(stamp, order.tab_id);
+
+      return {
+        success: true,
+        paymentId,
+        tableId,
+        amountDue,
+        amountReceived,
+        changeGiven: amountReceived - amountDue,
+        recordedAt: stamp
+      };
+    }).immediate();
+
+    db.prepare(`
+      INSERT INTO idempotency_keys (key, scope, status_code, response_json, created_at)
+      VALUES (?, 'record_cash', 200, ?, ?)
+    `).run(idempotencyKey, JSON.stringify(result), nowIso());
+
+    const order = readOrders().find(o => o.id === tableId);
+    if (order) broadcastChange('order_update', order);
+    return res.json(result);
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message, code: err.code });
+    console.error('[POST /orders/pay] Failed:', err);
+    return res.status(500).json({ error: 'Failed to record cash payment' });
+  }
+});
+
+app.post('/orders/request-bill', (req, res) => {
+  const tableId = typeof req.body.tableId === 'string' ? req.body.tableId : '';
+  if (!tableId) return res.status(400).json({ error: 'Table is required' });
+
+  try {
+    const result = db.transaction(() => {
+      const order = db.prepare(`SELECT * FROM orders WHERE id=?`).get(tableId);
+      if (!order) throw Object.assign(new Error('Order not found'), { status: 404 });
+
+      const items = db.prepare(`
+        SELECT * FROM order_items
+        WHERE parent_order_id=? AND status='served' AND archived_at IS NULL
+      `).all(tableId);
+      if (items.length === 0) {
+        throw Object.assign(new Error('No served items are available to pay'), { status: 409 });
+      }
+
+      const stamp = nowIso();
+      db.prepare(`
+        UPDATE order_items
+        SET status='awaiting_cash', status_at=?
+        WHERE parent_order_id=? AND status='served' AND archived_at IS NULL
+      `).run(stamp, tableId);
+
+      return {
+        success: true,
+        tableId,
+        amountDue: items.reduce((total, item) => total + item.line_total, 0),
+        status: 'awaiting_cash'
+      };
+    }).immediate();
+
+    const order = readOrders().find(o => o.id === tableId);
+    if (order) broadcastChange('order_update', order);
+    return res.json(result);
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    console.error('[POST /orders/request-bill] Failed:', err);
+    return res.status(500).json({ error: 'Failed to request bill' });
+  }
 });
 
 app.delete('/orders/:orderId/item/:itemId', (req, res) => {

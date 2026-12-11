@@ -194,7 +194,7 @@ function createStepperHTML(status) {
   const stepper = document.createElement("div");
   stepper.className = "status-stepper";
 
-  const steps = ["pending", "cooking", "ready", "delivered", "paid"];
+  const steps = ["pending", "cooking", "ready", "served", "awaiting_cash", "paid"];
   const currentIdx = steps.indexOf(status);
 
   steps.forEach((step, idx) => {
@@ -257,10 +257,16 @@ function updateItemActions(container, item) {
     }, 15000);
     deliveryTimers.set(item.orderId, timerId);
 
-  } else if (item.status === 'delivered') {
+  } else if (item.status === 'served') {
     const statusBtn = document.createElement("button");
-    statusBtn.className = "statusButton delivered";
-    statusBtn.innerHTML = `<svg class="anim-delivered" xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg> Delivered`;
+    statusBtn.className = "statusButton served";
+    statusBtn.innerHTML = `<svg class="anim-delivered" xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg> Served`;
+    container.appendChild(statusBtn);
+
+  } else if (item.status === 'awaiting_cash') {
+    const statusBtn = document.createElement("button");
+    statusBtn.className = "statusButton awaiting_cash";
+    statusBtn.textContent = "Awaiting Cash";
     container.appendChild(statusBtn);
 
   } else if (item.status === 'paid') {
@@ -298,8 +304,10 @@ function updateItemActions(container, item) {
         <path class="steam-2" d="M12 6Q12 4 12 2" />
         <path class="steam-3" d="M15 6Q15 4 15 2" />
       </svg>`;
-    } else if (item.status === 'delivered') { // "received" or "delivered"
+    } else if (item.status === 'served') {
       svgIcon = '<svg class="anim-delivered" xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17h20v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-2z"/><path d="M6 13l3-3 3 3 3-3 3 3M4 17V13a8 8 0 0 1 16 0v4"/></svg>';
+    } else if (item.status === 'awaiting_cash') {
+      svgIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>';
     } else { // pending
       svgIcon = '<svg class="anim-pending" xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>';
     }
@@ -380,22 +388,8 @@ function handleNotReceived(orderItemId) {
 }
 
 async function handlePaid(item) {
-  try {
-    const resp = await fetch(getBackendUrl('/orders/pay'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        tableId: `${tableNumber}_${sessionId}`,
-        orderItemId: item.orderId
-      })
-    });
-
-    if (resp.ok) {
-      if (window.showNotification) showNotification('Payment confirmed! Thank you.', 'success');
-      // Status will update via WebSocket from backend
-    }
-  } catch (err) {
-    console.error('Payment failed:', err);
+  if (window.showNotification) {
+    showNotification('Please request the bill and pay cash with staff.', 'info');
   }
 }
 
@@ -480,8 +474,10 @@ function renderItems() {
           </svg>`;
         } else if (product.status === 'ready') {
           svgIcon = '<svg class="anim-ready" xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>';
-        } else if (product.status === 'delivered') {
+        } else if (product.status === 'served') {
           svgIcon = '<svg class="anim-delivered" xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>';
+        } else if (product.status === 'awaiting_cash') {
+          svgIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>';
         } else {
           svgIcon = '<svg class="anim-pending" xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>';
         }
@@ -533,8 +529,8 @@ function renderItems() {
  */
 
 function updateGlobalPayButton() {
-  const allReceived = products.length > 0 && products.every(p => p.status === 'delivered' || p.status === 'paid' || p.status === 'canceled');
-  const hasUnpaid = products.some(p => p.status === 'delivered');
+  const allReceived = products.length > 0 && products.every(p => p.status === 'served' || p.status === 'awaiting_cash' || p.status === 'paid' || p.status === 'canceled');
+  const hasUnpaid = products.some(p => p.status === 'served');
 
   if (allReceived && hasUnpaid) {
     showGlobalPayButton();
@@ -552,7 +548,7 @@ function showGlobalPayButton() {
     btnContainer.innerHTML = `
       <button class="global-pay-btn" onclick="openPaymentModal()">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-        Pay Total Bill
+        Request Bill
       </button>
     `;
     ordertList.insertAdjacentElement('afterend', btnContainer);
@@ -575,7 +571,7 @@ function openPaymentModal() {
   let total = 0;
 
   products.forEach(item => {
-    if (item.status === 'delivered') {
+    if (item.status === 'served') {
       const itemRow = document.createElement('div');
       itemRow.className = 'bill-item';
       itemRow.innerHTML = `
@@ -604,36 +600,25 @@ window.closePaymentModal = () => {
 };
 
 async function handlePayBill() {
-  const unpaidItems = products.filter(p => p.status === 'delivered');
+  const unpaidItems = products.filter(p => p.status === 'served');
   if (unpaidItems.length === 0) return;
 
   try {
-    // We'll perform individual pay calls in a loop for simplicity given the current API
-    // In a real app, a single batch endpoint would be better.
-    const promises = unpaidItems.map(item =>
-      fetch(getBackendUrl('/orders/pay'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tableId: `${tableNumber}_${sessionId}`,
-          orderItemId: item.orderId
-        })
-      })
-    );
+    const res = await fetch(getBackendUrl('/orders/request-bill'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tableId: `${tableNumber}_${sessionId}` })
+    });
+    const data = await res.json();
 
-    const results = await Promise.all(promises);
-    const allOk = results.every(res => res.ok);
-
-    if (allOk) {
-      if (window.showNotification) showNotification('Payment confirmed! Enjoy your day.', 'success');
+    if (res.ok) {
+      if (window.showNotification) showNotification('Bill requested. Please pay cash at the counter.', 'success');
       closePaymentModal();
-      // Show Rating Modal after payment
-      setTimeout(() => openRatingModal(), 400);
     } else {
-      if (window.showNotification) showNotification('Some payments failed. Please try again or call staff.', 'danger');
+      if (window.showNotification) showNotification(data.error || 'Could not request the bill.', 'danger');
     }
   } catch (err) {
-    console.error('Batch payment failed:', err);
+    console.error('Bill request failed:', err);
     if (window.showNotification) showNotification('Connection error. Please try again.', 'danger');
   }
 }

@@ -86,6 +86,8 @@ function setupEventListeners() {
         e.preventDefault();
         handleTagSubmit();
     });
+    const cashForm = document.getElementById('cashForm');
+    if (cashForm) cashForm.addEventListener('submit', handleCashSubmit);
 }
 
 async function fetchInitialData() {
@@ -397,7 +399,8 @@ function createOrderItemHTML(item, parentOrderId) {
         'pending': '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>',
         'cooking': '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13.8a4.41 4.41 0 0 1 0-7.6l4-2.2a4.41 4.41 0 0 1 4.4 0l4 2.2a4.41 4.41 0 0 1 0 7.6l-4 2.2a4.41 4.41 0 0 1-4.4 0Z"></path><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m20 9 2 1"></path><path d="m2 14 2 1"></path><path d="m20 15 2-1"></path><path d="m2 10 2-1"></path></svg>',
         'ready': '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>',
-        'delivered': '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>'
+        'served': '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>',
+        'awaiting_cash': '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/></svg>'
     };
 
     const currentIcon = statusIcons[item.status] || '';
@@ -429,7 +432,10 @@ function createOrderItemHTML(item, parentOrderId) {
                                  <span>${item.status}</span>
                                </button>`
         }
-        ${(!isPaid && !isCanceled && item.status !== 'delivered') ? `<button class="admin-cancel-btn" onclick="openCancelModal('${parentOrderId}', '${item.orderId}')" title="Cancel Item">✕</button>` : ''}
+        ${item.status === 'awaiting_cash'
+            ? `<button type="button" class="statusButton" onclick="openCashModal('${parentOrderId}')">Record Cash</button>`
+            : ''}
+        ${(!isPaid && !isCanceled && item.status !== 'served' && item.status !== 'awaiting_cash') ? `<button class="admin-cancel-btn" onclick="openCancelModal('${parentOrderId}', '${item.orderId}')" title="Cancel Item">✕</button>` : ''}
                 </div>
             </div>
         </div>
@@ -474,8 +480,9 @@ async function changeItemStatus(orderItemId) {
     let nextStatus = item.status;
     if (item.status === 'pending') nextStatus = 'cooking';
     else if (item.status === 'cooking') nextStatus = 'ready';
-    else if (item.status === 'ready') return; // Guest must confirm delivery
-    else if (item.status === 'delivered') return; // Cannot change further from admin side
+    else if (item.status === 'ready') return; // Guest confirms receipt
+    else if (item.status === 'served') return;
+    else if (item.status === 'awaiting_cash') return;
 
     try {
         const res = await fetch(getBackendUrl(`/orders/${order.id}/item/${orderItemId}`), {
@@ -742,6 +749,67 @@ async function deleteTag(name) {
         const res = await fetch(getBackendUrl(`/tags/${name}`), { method: 'DELETE' });
         if (res.ok && window.showNotification) showNotification('Tag deleted', 'success');
     } catch (err) { console.error('Tag deletion failed:', err); }
+}
+
+function openCashModal(orderId) {
+    const order = orders.find(o => String(o.id) === String(orderId));
+    if (!order) return;
+    const amountDue = order.items
+        .filter(item => item.status === 'awaiting_cash')
+        .reduce((total, item) => total + ((item.lineTotal || item.price * item.qty) || 0), 0);
+
+    document.getElementById('cashOrderId').value = orderId;
+    document.getElementById('cashAmountDue').textContent = `${amountDue.toLocaleString()} CFA`;
+    document.getElementById('cashAmountReceived').value = amountDue;
+    document.getElementById('cashChange').textContent = '0 CFA';
+    document.getElementById('cashModal').classList.add('show');
+}
+
+function closeCashModal() {
+    document.getElementById('cashModal').classList.remove('show');
+}
+
+function updateCashChange() {
+    const orderId = document.getElementById('cashOrderId').value;
+    const order = orders.find(o => String(o.id) === String(orderId));
+    if (!order) return;
+    const amountDue = order.items
+        .filter(item => item.status === 'awaiting_cash')
+        .reduce((total, item) => total + ((item.lineTotal || item.price * item.qty) || 0), 0);
+    const received = Math.max(0, parseInt(document.getElementById('cashAmountReceived').value, 10) || 0);
+    document.getElementById('cashChange').textContent = `${Math.max(0, received - amountDue).toLocaleString()} CFA`;
+}
+
+async function handleCashSubmit(event) {
+    event.preventDefault();
+    const orderId = document.getElementById('cashOrderId').value;
+    const amountReceived = parseInt(document.getElementById('cashAmountReceived').value, 10);
+    if (!Number.isInteger(amountReceived) || amountReceived < 0) return;
+
+    const idempotencyKey = `cash_${orderId}_${Date.now()}`;
+    try {
+        const res = await fetch(getBackendUrl('/orders/pay'), {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Idempotency-Key': idempotencyKey
+            },
+            body: JSON.stringify({
+                tableId: orderId,
+                amountReceived,
+                idempotencyKey
+            })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to record payment');
+
+        closeCashModal();
+        if (window.showNotification) {
+            showNotification(`Cash recorded. Change: ${data.changeGiven.toLocaleString()} CFA`, 'success');
+        }
+    } catch (err) {
+        if (window.showNotification) showNotification(err.message, 'danger');
+    }
 }
 
 function renderStockAlerts() {

@@ -301,6 +301,31 @@
         </div>
     </div>
 
+    <div id="cashModal" class="dashboard-modal-overlay">
+        <div class="dashboard-modal">
+            <h3>Record Cash Payment</h3>
+            <form id="cashForm">
+                <input type="hidden" id="cashOrderId">
+                <div class="form-group">
+                    <label>Amount Due</label>
+                    <strong id="cashAmountDue">0 CFA</strong>
+                </div>
+                <div class="form-group">
+                    <label>Cash Received (CFA)</label>
+                    <input type="number" id="cashAmountReceived" min="0" step="1" oninput="updateCashChange()" required>
+                </div>
+                <div class="form-group">
+                    <label>Change</label>
+                    <strong id="cashChange">0 CFA</strong>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" onclick="closeCashModal()">Cancel</button>
+                    <button type="submit" class="btn-save">Record Payment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="tagModal" class="dashboard-modal-overlay">
         <div class="dashboard-modal">
             <h3>Add New Tag</h3>
