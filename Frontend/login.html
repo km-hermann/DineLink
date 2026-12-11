@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DineLink | Admin Login</title>
+  <link rel="shortcut icon" href="./img/logo3.png" type="image/x-icon" />
+  <link rel="stylesheet" href="css/home.css" />
+  <style>
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      background: linear-gradient(#ffddca, #ffc6a5);
+      background-size: cover;
+      background-position: center;
+      overflow: hidden;
+    }
+
+    .login-card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      padding: 40px;
+      border-radius: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .login-card img {
+      width: 80px;
+      margin-bottom: 20px;
+    }
+
+    .login-card h2 {
+      color: #333;
+      font-weight: 800;
+      margin-bottom: 30px;
+    }
+
+    .input-group {
+      text-align: left;
+      margin-bottom: 20px;
+    }
+
+    .input-group label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: #555;
+    }
+
+    .input-group input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 2px solid #eee;
+      border-radius: 12px;
+      font-size: 1rem;
+      transition: border-color 0.3s ease;
+    }
+
+    .input-group input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .login-btn {
+      background: linear-gradient(135deg, #ff6b35 0%, #e74d3c 100%);
+      color: white;
+      border: none;
+      padding: 14px;
+      width: 100%;
+      border-radius: 12px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 20px rgba(231, 77, 60, 0.3);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .login-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 25px rgba(231, 77, 60, 0.4);
+    }
+
+    .error-msg {
+      color: #e74c3c;
+      margin-top: 20px;
+      font-weight: 600;
+      min-height: 24px;
+    }
+
+    .back-home {
+      margin-top: 30px;
+      display: inline-block;
+      color: #666;
+      text-decoration: none;
+      font-size: 0.9rem;
+      transition: color 0.3s ease;
+    }
+
+    .back-home:hover {
+      color: #ff6b35;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="login-card">
+    <img src="img/logo3.png" alt="DineLink Logo">
+    <h2>Admin Dashboard</h2>
+    <div class="input-group">
+      <label for="username">Username</label>
+      <input id="username" type="text" placeholder="Enter admin username" autocomplete="username" />
+    </div>
+    <div class="input-group">
+      <label for="password">Password</label>
+      <input id="password" type="password" placeholder="••••••••" autocomplete="current-password" />
+    </div>
+    <button id="loginBtn" class="login-btn">Secure Login</button>
+    <div id="msg" class="error-msg" role="alert"></div>
+    <a href="home.html" class="back-home">← Back to DineLink</a>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/login.js"></script>
+</body>
+
+</html>

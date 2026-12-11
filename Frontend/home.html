@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>home</title>
+  <link rel="icon" href="favicon.png" type="image/png" />
+  <link rel="shortcut icon" href="./img/logo3.png" type="image/x-icon" />
+  <link rel="stylesheet" href="./css/home.css" />
+</head>
+
+<body>
+  <header>
+    <div class="headerContainer">
+      <a class="headerTitle" href="home.html">
+        <img src="./img/logo2.png" alt="DineLink">
+        <span id="logo" class="title">Dine<span class="link">Link</span></span>
+      </a>
+      <nav class="nav">
+        <button id="closeMenu" class="close-menu-btn" aria-label="Close menu">&times;</button>
+        <a class="nav-link active homeNav" href="home.html">Home</a>
+        <a class="nav-link" href="order.html">Orders</a>
+        <a class="nav-link cartNav" href="cart.html">Cart</a>
+      </nav>
+      <div class="header-actions">
+        <button class="new-user-btn" onclick="handleNewClient()">New User</button>
+        <div class="cartLogoContainer">
+          <a class="cartLink" href="cart.html">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              class="header-cart-svg">
+              <circle cx="8" cy="21" r="1" />
+              <circle cx="19" cy="21" r="1" />
+              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+            </svg>
+            <span id="cartCount"></span>
+          </a>
+        </div>
+        <button id="menuToggle" class="menu-toggle" aria-label="Toggle menu" aria-expanded="false">☰</button>
+      </div>
+    </div>
+  </header>
+  <div id="welcomeModal" class="modal-overlay">
+    <div id="welcome" class="welcome-modal-content">
+      <div class="welcome-header">
+        <h1>Welcome to DineLink</h1>
+        <p>Premium flavors, delivered with speed.</p>
+      </div>
+
+      <div class="onboarding-steps">
+        <div class="step">
+          <div class="step-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" />
+              <rect x="14" y="3" width="7" height="7" />
+              <rect x="14" y="14" width="7" height="7" />
+              <rect x="3" y="14" width="7" height="7" />
+            </svg>
+          </div>
+          <div class="step-text">
+            <h3>Browse</h3>
+            <p>Explore our premium menu with ease.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="8" cy="21" r="1" />
+              <circle cx="19" cy="21" r="1" />
+              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+            </svg>
+          </div>
+          <div class="step-text">
+            <h3>Collect</h3>
+            <p>Pick your favorites and customize quantities.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <polyline points="16 11 18 13 22 9" />
+            </svg>
+          </div>
+          <div class="step-text">
+            <h3>Checkout</h3>
+            <p>Enter your details and place your order.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+            </svg>
+          </div>
+          <div class="step-text">
+            <h3>Track</h3>
+            <p>Monitor your order's real-time journey.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="welcome-inputs">
+        <div class="input-group">
+          <label for="welcomeName">Your Name</label>
+          <input type="text" id="welcomeName" placeholder="Enter your name" required>
+        </div>
+        <div class="input-group">
+          <label for="welcomeTable">Table Number</label>
+          <input type="number" id="welcomeTable" placeholder="e.g. 5" required>
+        </div>
+      </div>
+
+      <button class="lets-dine-btn" onclick="saveWelcomeDetails()">Let's Dine</button>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <section class="hero-section">
+      <div class="hero-content">
+        <h1 id="dynamicGreeting" class="hero-title">Delicious flavors, <br>just a tap away</h1>
+        <p class="hero-subtitle">Premium restaurant management, delivered with speed and elegance.</p>
+      </div>
+    </section>
+
+    <div class="searchContainer">
+      <input type="text" id="search" placeholder="Search for your favorite dish..." />
+    </div>
+
+    <div id="categoryTabs" class="category-tabs">
+      <button class="tab-btn active" onclick="filterCategory('All')">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7"></rect>
+          <rect x="14" y="3" width="7" height="7"></rect>
+          <rect x="14" y="14" width="7" height="7"></rect>
+          <rect x="3" y="14" width="7" height="7"></rect>
+        </svg>
+        All
+      </button>
+      <button class="tab-btn" onclick="filterCategory('Main Course')">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
+          <path d="M7 2v20" />
+          <path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+        </svg>
+        Main Courses
+      </button>
+      <button class="tab-btn" onclick="filterCategory('Drinks')">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+          <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+          <line x1="6" y1="2" x2="6" y2="4" />
+          <line x1="10" y1="2" x2="10" y2="4" />
+          <line x1="14" y1="2" x2="14" y2="4" />
+        </svg>
+        Drinks
+      </button>
+      <button class="tab-btn" onclick="filterCategory('Fast Food')">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 11h.01" />
+          <path d="M11 15h.01" />
+          <path d="M16 16h.01" />
+          <path d="m2 16 20 6-6-20A20 20 0 0 0 2 16" />
+          <path d="M5.71 17.11a17.04 17.04 0 0 1 11.4-11.4" />
+        </svg>
+        Fast Food
+      </button>
+      <button class="tab-btn" onclick="filterCategory('Desserts')">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8" />
+          <path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1" />
+          <path d="M2 21h20" />
+          <path d="M7 8v3" />
+          <path d="M12 8v3" />
+          <path d="M17 8v3" />
+          <path d="M7 4h10v4H7z" />
+        </svg>
+        Desserts
+      </button>
+      <button class="tab-btn" onclick="filterCategory('Fruits')">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path
+            d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z" />
+          <path d="M10 2c1 .5 2 2 2 5" />
+        </svg>
+        Fruits
+      </button>
+    </div>
+
+    <div id="foodList" class="foodList"></div>
+  </div>
+
+  <div id="productModal" class="modal-overlay">
+    <div class="product-modal-content glass">
+      <span class="close-modal" onclick="closeProductModal()">&times;</span>
+      <div id="modalProductDetails">
+        <!-- Dynamically filled -->
+      </div>
+    </div>
+  </div>
+
+  <div id="errorPopup1" class="popup">
+    <div id="popup1Content" class="popupContent">
+      <span class="close" onclick="closeErrorPopUp1()">&times;</span>
+      <img src="./img/error.png" alt="" />
+      <p>Network response was not ok</p>
+      <button class="okButton error" onclick="closeErrorPopUp1()">OK</button>
+    </div>
+  </div>
+
+  <div id="errorPopup2" class="popup">
+    <div id="popup2Content" class="popupContent">
+      <span class="close" onclick="closeErrorPopUp2()">&times;</span>
+      <img src="./img/error.png" alt="" />
+      <p>There has been a problem with your fetch operation</p>
+      <button class="okButton error" onclick="closeErrorPopUp2()">OK</button>
+    </div>
+  </div>
+  <!-- Floating Cart Button -->
+  <a href="cart.html" id="floatingCart" class="floating-cart">
+    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="8" cy="21" r="1" />
+      <circle cx="19" cy="21" r="1" />
+      <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+    </svg>
+    <span id="floatingCartCount" class="cart-badge">0</span>
+  </a>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/notify.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/home.js"></script>
+</body>
+
+</html>

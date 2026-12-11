@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>order</title>
+  <link rel="stylesheet" href="./css/order.css" />
+  <link rel="stylesheet" href="./css/home.css" />
+</head>
+
+<body>
+  <header>
+    <div class="headerContainer">
+      <a class="headerTitle" href="home.html">
+        <img src="./img/logo2.png" alt="DineLink">
+        <span id="logo" class="title">Dine<span class="link">Link</span></span>
+      </a>
+      <nav class="nav">
+        <button id="closeMenu" class="close-menu-btn" aria-label="Close menu">&times;</button>
+        <a class="nav-link homeNav" href="home.html">Home</a>
+        <a class="nav-link active" href="order.html">Orders</a>
+        <a class="nav-link cartNav" href="cart.html">Cart</a>
+      </nav>
+      <div class="header-actions">
+        <button class="new-user-btn" onclick="handleNewClient()">New User</button>
+        <div class="cartLogoContainer">
+          <a class="cartLink" href="cart.html">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              class="header-cart-svg">
+              <circle cx="8" cy="21" r="1" />
+              <circle cx="19" cy="21" r="1" />
+              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+            </svg>
+            <span id="cartCount"></span>
+          </a>
+        </div>
+        <button id="menuToggle" class="menu-toggle" aria-label="Toggle menu" aria-expanded="false">☰</button>
+      </div>
+    </div>
+  </header>
+  <div class="main-content">
+    <div id="orderTitle" class="orderTitle"></div>
+    <div id="orderContainer" class="orderContainer"></div>
+    <div id="summary" class="summary"></div>
+  </div>
+
+  <div id="errorPopup1" class="popup">
+    <div id="errorPopup1Content" class="popupContent">
+      <span class="close" onclick="closeErrorPopUp1()">&times;</span>
+      <img src="./img/error.png" alt="" />
+      <p>Network response was not ok</p>
+      <button class="okButton error" onclick="closeErrorPopUp1()">OK</button>
+    </div>
+  </div>
+
+  <div id="errorPopup2" class="popup">
+    <div id="errorPopup2Content" class="popupContent">
+      <span class="close" onclick="closeErrorPopUp2()">&times;</span>
+      <img src="./img/error.png" alt="" />
+      <p>There has been a problem with your fetch operation</p>
+      <button class="okButton error" onclick="closeErrorPopUp2()">OK</button>
+    </div>
+  </div>
+
+  <div id="cancelPopup" class="popup">
+    <div id="cancelPopupContent" class="popupContent">
+      <span class="close" onclick="closeCancelPopUp()">&times;</span>
+      <img src="./img/error.png" alt="" />
+      <p id="cancelText">Are you sure you want to cancel this order?</p>
+      <div class="popup-actions">
+        <button class="okButton error" id="confirmCancelBtn">Yes, Cancel</button>
+        <button class="cancelButton" onclick="closeCancelPopUp()">No, Keep it</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="paymentModal" class="popup">
+    <div id="paymentModalContent" class="popupContent payment-summary">
+      <span class="close" onclick="closePaymentModal()">&times;</span>
+      <h2 class="modal-title">Order Summary</h2>
+
+      <div id="billItems" class="bill-items">
+        <!-- Items will be injected here -->
+      </div>
+
+      <div class="bill-total-row">
+        <span>Total Amount</span>
+        <span id="billTotal">0CFA</span>
+      </div>
+
+      <div class="payment-methods">
+        <h3>Payment Method</h3>
+        <div class="method-options">
+          <label class="method-card disabled">
+            <input type="radio" name="paymentMethod" value="OM" disabled>
+            <div class="method-info">
+              <span class="method-name">Orange Money</span>
+              <span class="method-note">Currently unavailable</span>
+            </div>
+          </label>
+
+          <label class="method-card disabled">
+            <input type="radio" name="paymentMethod" value="MOMO" disabled>
+            <div class="method-info">
+              <span class="method-name">MTN MoMo</span>
+              <span class="method-note">Currently unavailable</span>
+            </div>
+          </label>
+
+          <label class="method-card active">
+            <input type="radio" name="paymentMethod" value="Cash" checked>
+            <div class="method-info">
+              <span class="method-name">Cash Payment</span>
+              <span class="method-note">Pay at the counter</span>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div class="popup-actions payment-actions">
+        <button class="pay-btn" onclick="handlePayBill()">Confirm & Pay</button>
+        <button class="cancelButton" onclick="closePaymentModal()">Back</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="ratingModal" class="popup">
+    <div id="ratingModalContent" class="popupContent rating-summary">
+      <span class="close" onclick="closeRatingModal()">&times;</span>
+      <h2 class="modal-title">Rate Your Experience</h2>
+      <p class="rating-subtitle">How was your DineLink experience today?</p>
+      <div class="star-rating" id="starRating">
+        <span class="star" data-value="1">&#9733;</span>
+        <span class="star" data-value="2">&#9733;</span>
+        <span class="star" data-value="3">&#9733;</span>
+        <span class="star" data-value="4">&#9733;</span>
+        <span class="star" data-value="5">&#9733;</span>
+      </div>
+      <textarea id="ratingComment" class="rating-comment" placeholder="Any additional comments? (Optional)"></textarea>
+      <button class="pay-btn submit-rating-btn" onclick="submitRating()">Submit Review</button>
+    </div>
+  </div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/notify.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/order.js"></script>
+</body>
+
+</html>

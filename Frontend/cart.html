@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>cart</title>
+  <link rel="stylesheet" href="./css/home.css" />
+  <link rel="stylesheet" href="./css/cart.css" />
+</head>
+
+<body>
+  <header>
+    <div class="headerContainer">
+      <a class="headerTitle" href="home.html">
+        <img src="./img/logo2.png" alt="DineLink">
+        <span id="logo" class="title">Dine<span class="link">Link</span></span>
+      </a>
+      <nav class="nav">
+        <button id="closeMenu" class="close-menu-btn" aria-label="Close menu">&times;</button>
+        <a class="nav-link homeNav" href="home.html">Home</a>
+        <a class="nav-link" href="order.html">Orders</a>
+      </nav>
+      <div class="header-actions">
+        <button class="new-user-btn" onclick="handleNewClient()" style="display: none;">New User</button>
+        <!-- Hidden by default, unhide if needed -->
+        <div class="cartLogoContainer">
+          <a class="cartLink active" href="cart.html">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              class="header-cart-svg">
+              <circle cx="8" cy="21" r="1" />
+              <circle cx="19" cy="21" r="1" />
+              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+            </svg>
+            <span id="cartCount"></span>
+          </a>
+        </div>
+        <button id="menuToggle" class="menu-toggle" aria-label="Toggle menu" aria-expanded="false">☰</button>
+      </div>
+    </div>
+  </header>
+  <div class="main-content">
+    <div class="cart-header-section">
+      <h1>Shopping Cart</h1>
+      <p>Review your selection and proceed to checkout.</p>
+    </div>
+
+    <div class="cart-main-layout">
+      <!-- Left side: Items -->
+      <div class="cart-items-section">
+        <div id="cartContainer" class="cartContainer"></div>
+        <div id="emptyCartImage" class="empty-cart-container">
+          <div class="empty-icon-box">
+            <svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+              class="empty-cart-svg">
+              <circle cx="8" cy="21" r="1" />
+              <circle cx="19" cy="21" r="1" />
+              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+              <line x1="2" y1="2" x2="22" y2="22" />
+            </svg>
+          </div>
+          <p class="empty-text">Your cart is empty</p>
+          <a href="home.html" class="browse-btn">Browse Menu</a>
+        </div>
+      </div>
+
+      <!-- Right side: Summary -->
+      <div class="cart-summary-section" id="cartSummarySection">
+        <div class="summary-card">
+          <h3>Order Summary</h3>
+          <div class="summary-details">
+            <div class="summary-line">
+              <span>Subtotal</span>
+              <span id="subtotalAmount">0 CFA</span>
+            </div>
+            <div class="summary-line">
+              <span>Items</span>
+              <span id="totalItemsCount">0</span>
+            </div>
+            <div class="summary-line fee">
+              <span>Service Fee</span>
+              <span>Free</span>
+            </div>
+            <div class="summary-divider"></div>
+            <div class="summary-line total">
+              <span>Total</span>
+              <span id="summaryTotal">0 CFA</span>
+            </div>
+          </div>
+          <div class="summary-actions">
+            <button id="orderButton" class="orderButton" onclick="openPopUp()">
+              Proceed to Checkout
+            </button>
+            <button id="emptyCartButton" class="emptyCartButton" onclick="openPopUp3()">
+              Empty Cart
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="popup" class="popup">
+    <div id="popupContent" class="popupContent">
+      <span class="close" onclick="closePopUp()">&times;</span>
+      <h2>Order Confirmation</h2>
+      <p>Are you sure you want to proceed with the order?</p>
+      <div id="orderSummary" class="orderSummary"></div>
+      <div id="totalAmount" class="totalAmount"></div>
+      <div class="modal-actions">
+        <button class="confirmButton" onclick="handleCheckoutConfirm()">Confirm</button>
+        <button class="cancelButton" onclick="closePopUp()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="getTableNumberModal" class="popup2">
+    <form id="getTableNumberContent" class="popup2Content">
+      <span class="close" onclick="closeGetNumberModal()">&times;</span>
+      <h2>Checkout Details</h2>
+      <div class="input-group">
+        <label for="cName">Customer Name</label>
+        <input type="text" id="cName" placeholder="What's your name?" required>
+      </div>
+      <div class="input-group">
+        <label for="tNumber">Table Number</label>
+        <input type="number" id="tNumber" placeholder="e.g. 5" required>
+      </div>
+      <button type="button" class="okButton" onclick="confirmTableNumber()">Complete Order</button>
+    </form>
+  </div>
+
+  <div id="popup2" class="popup2">
+    <div id="popup2Content" class="popup2Content">
+      <span class="close" onclick="closePopUp2()">&times;</span>
+      <div class="success-icon-container">
+        <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+      </div>
+      <h2>Order Placed!</h2>
+      <p>Your delicious meal is being prepared.</p>
+      <a href="order.html" style="text-decoration: none;"><button class="okButton">Track My Order</button></a>
+    </div>
+  </div>
+
+  <div id="popup3" class="popup">
+    <div id="popup3Content" class="popupContent">
+      <span class="close" onclick="closePopUp3()">&times;</span>
+      <h2>Clear Cart?</h2>
+      <p>Are you sure you want to remove all items from your cart?</p>
+      <div class="modal-actions">
+        <button class="confirmButton" onclick="emptyCart()">Yes, Clear It</button>
+        <button class="cancelButton" onclick="closePopUp3()">No, Keep Them</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="popup4" class="popup2">
+    <div id="popup4Content" class="popup2Content">
+      <span class="close" onclick="closePopUp4()">&times;</span>
+      <div class="empty-success-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"></polyline>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        </svg>
+      </div>
+      <h2>Cart Emptied</h2>
+      <p>Your cart is now fresh and ready for new items.</p>
+      <button class="okButton" onclick="closePopUp4()">Back to Menu</button>
+    </div>
+  </div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/notify.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/cart.js"></script>
+</body>
+
+</html>
