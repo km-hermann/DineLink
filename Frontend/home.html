@@ -12,14 +12,16 @@
   <link rel="stylesheet" href="./css/order.css" />
   <style>
     .guest-view[hidden] { display: none !important; }
-    .guest-nav-button { background: none; border: 0; cursor: pointer; font: inherit; }
+    .guest-nav-button { appearance: none; background: none; border: 0; cursor: pointer; font: inherit; }
+    .header-actions .cartLink.guest-nav-button { color: white; padding: 0; line-height: 1; }
+    .floating-cart { padding: 0; cursor: pointer; }
   </style>
 </head>
 
 <body>
   <header>
     <div class="headerContainer">
-      <a class="headerTitle" href="home.html">
+      <a class="headerTitle" href="home.html?view=menu" onclick="event.preventDefault(); showGuestView('menu')">
         <img src="./img/logo2.png" alt="DineLink">
         <span id="logo" class="title">Dine<span class="link">Link</span></span>
       </a>
@@ -413,8 +415,8 @@
       if (active) active.classList.add('active');
       history.replaceState(null, '', `home.html?view=${view}`);
       window.scrollTo(0, 0);
-      if (view === 'cart' && typeof renderItems === 'function') renderItems();
-      if (view === 'orders' && typeof fetchDataFromDb === 'function') fetchDataFromDb();
+      if (view === 'cart' && window.cartView) window.cartView.render();
+      if (view === 'orders' && window.guestOrders) window.guestOrders.refresh();
     }
 
     document.addEventListener('DOMContentLoaded', () => {

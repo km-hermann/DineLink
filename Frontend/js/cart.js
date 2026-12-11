@@ -1,3 +1,4 @@
+(() => {
 let products = [];
 function setItemsFromLocalStorage() {
   const storageItems = localStorage.getItem(`cart`);
@@ -62,6 +63,7 @@ function confirmTableNumber() {
   localStorage.setItem('customerName', JSON.stringify(nameVal));
   localStorage.setItem('tableNumber', JSON.stringify(parseInt(tableVal)));
 
+  if (window.setGuestOrderContext) window.setGuestOrderContext(tableVal);
   closeGetNumberModal();
   addToOrder();
 }
@@ -408,3 +410,20 @@ function closeGetNumberModal() {
     setTimeout(() => getTableNumberModal.classList.remove("show"), 300);
   }
 }
+
+window.cartView = { render: renderItems };
+window.renderCart = renderItems;
+window.removeCartItem = removeCartItem;
+window.addQuantity = addQuantity;
+window.reduceQuantity = reduceQuantity;
+window.openPopUp = openPopUp;
+window.closePopUp = closePopUp;
+window.handleCheckoutConfirm = handleCheckoutConfirm;
+window.confirmTableNumber = confirmTableNumber;
+window.closeGetNumberModal = closeGetNumberModal;
+window.closePopUp2 = closePopUp2;
+window.openPopUp3 = openPopUp3;
+window.emptyCart = emptyCart;
+window.closePopUp3 = closePopUp3;
+window.closePopUp4 = closePopUp4;
+})();

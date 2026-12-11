@@ -101,6 +101,7 @@ function initWebSocket() {
     },
     onresync: () => {
       fetchDataFromDb();
+      if (window.guestOrders) window.guestOrders.refresh();
     },
     onmessage: (event) => {
       try {
@@ -163,6 +164,7 @@ function saveWelcomeDetails() {
   localStorage.setItem('customerName', JSON.stringify(name));
   localStorage.setItem('tableNumber', JSON.stringify(parseInt(table)));
 
+  if (window.setGuestOrderContext) window.setGuestOrderContext(table);
   closeWelcomeModal();
   updateDynamicGreeting();
   if (guestSocket && guestSocket.readyState === WebSocket.OPEN) {

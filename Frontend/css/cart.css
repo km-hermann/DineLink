@@ -2,7 +2,7 @@
    CART DESIGN
    ========================================= */
 
-:root {
+#cartView {
   --glass-bg: rgba(255, 255, 255, 0.7);
   --glass-border: rgba(255, 255, 255, 0.3);
   --glass-shadow: 0 8px 32px rgba(31, 38, 135, 0.07);
@@ -13,18 +13,18 @@
   --danger: #e74c3c;
 }
 
-.main-content {
+#cartView .main-content {
   max-width: 1200px;
   margin: 0 auto;
   padding: 40px 20px;
 }
 
-.cart-header-section {
+#cartView .cart-header-section {
   margin-bottom: 40px;
   text-align: left;
 }
 
-.cart-header-section h1 {
+#cartView .cart-header-section h1 {
   font-size: 2.5rem;
   font-weight: 800;
   margin-bottom: 5px;
@@ -34,13 +34,13 @@
   -webkit-text-fill-color: transparent;
 }
 
-.cart-header-section p {
+#cartView .cart-header-section p {
   color: #666;
   font-size: 1.1rem;
 }
 
 /* Layout */
-.cart-main-layout {
+#cartView .cart-main-layout {
   display: grid;
   grid-template-columns: 1fr 380px;
   gap: 40px;
@@ -48,19 +48,19 @@
 }
 
 /* Left Section: Items */
-.cart-items-section {
+#cartView .cart-items-section {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 
-.cartContainer {
+#cartView .cartContainer {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 
-.cartItem {
+#cartView .cartItem {
   display: flex;
   align-items: center;
   gap: 25px;
@@ -74,13 +74,13 @@
   transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
-.cartItem:hover {
+#cartView .cartItem:hover {
   transform: translateX(10px);
   background: rgba(255, 255, 255, 0.9);
   border-color: rgba(255, 107, 53, 0.3);
 }
 
-.itemImage {
+#cartView .itemImage {
   width: 120px;
   height: 120px;
   object-fit: cover;
@@ -88,7 +88,7 @@
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
 }
 
-.itemInfo {
+#cartView .itemInfo {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -96,13 +96,13 @@
   gap: 8px;
 }
 
-.itemName {
+#cartView .itemName {
   font-size: 1.25rem;
   font-weight: 800;
   color: #1a1a1a;
 }
 
-.itemQty {
+#cartView .itemQty {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -112,7 +112,7 @@
   border: 1px solid #eee;
 }
 
-.qtyBtn {
+#cartView .qtyBtn {
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -127,13 +127,13 @@
   transition: all 0.2s ease;
 }
 
-.qtyBtn:hover {
+#cartView .qtyBtn:hover {
   transform: scale(1.1);
   background: #fff;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
 }
 
-.qtyValue {
+#cartView .qtyValue {
   font-weight: 700;
   font-size: 0.9rem;
   color: #444;
@@ -141,22 +141,22 @@
   text-align: center;
 }
 
-.itemPrice {
+#cartView .itemPrice {
   text-align: right;
   min-width: 120px;
 }
 
-.linePrice {
+#cartView .linePrice {
   font-size: 1.3rem;
   font-weight: 800;
   color: #2d3436;
 }
 
-.buttons {
+#cartView .buttons {
   margin-left: 10px;
 }
 
-.removeButton {
+#cartView .removeButton {
   background: rgba(231, 76, 60, 0.05);
   border: 1px solid rgba(231, 76, 60, 0.1);
   padding: 12px;
@@ -166,20 +166,20 @@
   color: #e74c3c;
 }
 
-.removeButton:hover {
+#cartView .removeButton:hover {
   background: #e74c3c;
   color: white;
   transform: rotate(5deg) scale(1.1);
 }
 
 /* Right Section: Summary */
-.cart-summary-section {
+#cartView .cart-summary-section {
   position: sticky;
   top: 110px;
   /* Below header */
 }
 
-.summary-card {
+#cartView .summary-card {
   background: white;
   padding: 30px;
   border-radius: 30px;
@@ -187,7 +187,7 @@
   border: 1px solid #f0f0f0;
 }
 
-.summary-card h3 {
+#cartView .summary-card h3 {
   font-size: 1.5rem;
   font-weight: 800;
   margin-bottom: 25px;
@@ -196,13 +196,13 @@
   border-bottom: 1px solid #f0f0f0;
 }
 
-.summary-details {
+#cartView .summary-details {
   display: flex;
   flex-direction: column;
   gap: 15px;
 }
 
-.summary-line {
+#cartView .summary-line {
   display: flex;
   justify-content: space-between;
   font-size: 1rem;
@@ -210,35 +210,35 @@
   font-weight: 600;
 }
 
-.summary-line.fee span:last-child {
+#cartView .summary-line.fee span:last-child {
   color: #2ecc71;
   font-weight: 700;
 }
 
-.summary-divider {
+#cartView .summary-divider {
   height: 1px;
   background: #eee;
   margin: 10px 0;
 }
 
-.summary-line.total {
+#cartView .summary-line.total {
   font-size: 1.4rem;
   color: #1a1a1a;
   font-weight: 800;
 }
 
-.summary-line.total span:last-child {
+#cartView .summary-line.total span:last-child {
   color: #ff6b35;
 }
 
-.summary-actions {
+#cartView .summary-actions {
   margin-top: 30px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.orderButton {
+#cartView .orderButton {
   width: 100%;
   background: var(--accent-gradient);
   color: white;
@@ -252,12 +252,12 @@
   transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
-.orderButton:hover {
+#cartView .orderButton:hover {
   transform: translateY(-3px);
   box-shadow: 0 12px 30px rgba(255, 107, 53, 0.35);
 }
 
-.emptyCartButton {
+#cartView .emptyCartButton {
   width: 100%;
   background: #f8f9fa;
   color: #666;
@@ -269,14 +269,14 @@
   transition: all 0.2s ease;
 }
 
-.emptyCartButton:hover {
+#cartView .emptyCartButton:hover {
   background: #fff0f0;
   color: #e74c3c;
   border-color: rgba(231, 76, 60, 0.2);
 }
 
 /* Empty State */
-.empty-cart-container {
+#cartView .empty-cart-container {
   display: none;
   flex-direction: column;
   align-items: center;
@@ -289,26 +289,26 @@
   text-align: center;
 }
 
-.empty-icon-box {
+#cartView .empty-icon-box {
   background: rgba(255, 107, 53, 0.05);
   padding: 30px;
   border-radius: 50%;
   margin-bottom: 25px;
 }
 
-.empty-cart-svg {
+#cartView .empty-cart-svg {
   color: #ddd;
-  animation: float 3s ease-in-out infinite;
+  animation: cartFloat 3s ease-in-out infinite;
 }
 
-.empty-text {
+#cartView .empty-text {
   font-size: 1.6rem;
   font-weight: 800;
   color: #333;
   margin-bottom: 25px;
 }
 
-.browse-btn {
+#cartView .browse-btn {
   display: inline-block;
   background: var(--accent-gradient);
   color: white;
@@ -320,13 +320,13 @@
   transition: all 0.3s ease;
 }
 
-.browse-btn:hover {
+#cartView .browse-btn:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 25px rgba(255, 107, 53, 0.3);
 }
 
 /* Animations */
-@keyframes float {
+@keyframes cartFloat {
 
   0%,
   100% {
@@ -354,7 +354,7 @@
   }
 }
 
-.qty-change {
+#cartView .qty-change {
   animation: qtyPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
@@ -375,43 +375,43 @@
 
 /* Responsive */
 @media (max-width: 1024px) {
-  .cart-main-layout {
+  #cartView .cart-main-layout {
     grid-template-columns: 1fr;
     gap: 30px;
   }
 
-  .cart-summary-section {
+  #cartView .cart-summary-section {
     position: static;
   }
 
-  .cartItem {
+  #cartView .cartItem {
     padding: 15px;
     gap: 15px;
   }
 
-  .itemImage {
+  #cartView .itemImage {
     width: 90px;
     height: 90px;
   }
 }
 
 @media (max-width: 600px) {
-  .cartItem {
+  #cartView .cartItem {
     flex-wrap: wrap;
     justify-content: space-between;
   }
 
-  .itemImage {
+  #cartView .itemImage {
     width: 70px;
     height: 70px;
   }
 
-  .itemInfo {
+  #cartView .itemInfo {
     width: calc(100% - 100px);
     flex: none;
   }
 
-  .itemPrice {
+  #cartView .itemPrice {
     width: 100%;
     text-align: left;
     margin-top: 10px;
@@ -422,17 +422,17 @@
     align-items: center;
   }
 
-  .buttons {
+  #cartView .buttons {
     position: absolute;
     top: 15px;
     right: 15px;
   }
 
-  .removeButton {
+  #cartView .removeButton {
     padding: 8px;
   }
 
-  .cartItem:hover {
+  #cartView .cartItem:hover {
     transform: none;
   }
 }
@@ -440,8 +440,8 @@
 /* =========================================
    PREMIUM MODALS & POPUPS
    ========================================= */
-.popup,
-.popup2 {
+#cartView .popup,
+#cartView .popup2 {
   position: fixed;
   top: 0;
   left: 0;
@@ -458,14 +458,14 @@
   transition: opacity 0.3s ease;
 }
 
-.popup.show,
-.popup2.show {
+#cartView .popup.show,
+#cartView .popup2.show {
   display: flex !important;
   opacity: 1;
 }
 
-.popupContent,
-.popup2Content {
+#cartView .popupContent,
+#cartView .popup2Content {
   background: white;
   padding: 40px;
   border-radius: 32px;
@@ -485,12 +485,12 @@
   opacity: 1 !important;
 }
 
-.popup.show .popupContent,
-.popup2.show .popup2Content {
+#cartView .popup.show .popupContent,
+#cartView .popup2.show .popup2Content {
   transform: translateY(0) !important;
 }
 
-.close {
+#cartView .close {
   position: absolute;
   top: 20px;
   right: 20px;
@@ -501,28 +501,28 @@
   line-height: 1;
 }
 
-.close:hover {
+#cartView .close:hover {
   color: #ff6b35;
 }
 
-.popupContent h2,
-.popup2Content h2 {
+#cartView .popupContent h2,
+#cartView .popup2Content h2 {
   font-size: 1.8rem;
   font-weight: 800;
   margin-bottom: 15px;
   color: #1a1a1a;
 }
 
-.popupContent p,
-.popup2Content p {
+#cartView .popupContent p,
+#cartView .popup2Content p {
   color: #666;
   margin-bottom: 25px;
   font-size: 1.05rem;
 }
 
 /* Success Icons */
-.success-icon-container,
-.empty-success-icon {
+#cartView .success-icon-container,
+#cartView .empty-success-icon {
   width: 80px;
   height: 80px;
   background: rgba(46, 204, 113, 0.1);
@@ -534,18 +534,18 @@
   color: #2ecc71;
 }
 
-.empty-success-icon {
+#cartView .empty-success-icon {
   background: rgba(231, 76, 60, 0.1);
   color: #e74c3c;
 }
 
 /* Input Styles */
-.input-group {
+#cartView .input-group {
   margin-bottom: 20px;
   text-align: left;
 }
 
-.input-group label {
+#cartView .input-group label {
   display: block;
   font-weight: 700;
   font-size: 0.9rem;
@@ -554,7 +554,7 @@
   margin-left: 4px;
 }
 
-.input-group input {
+#cartView .input-group input {
   width: 100%;
   padding: 16px 20px;
   border-radius: 16px;
@@ -565,21 +565,21 @@
   transition: all 0.3s ease;
 }
 
-.input-group input:focus {
+#cartView .input-group input:focus {
   border-color: #ff6b35;
   background: white;
   box-shadow: 0 0 0 4px rgba(255, 107, 53, 0.1);
 }
 
 /* Modal Buttons */
-.modal-actions {
+#cartView .modal-actions {
   display: flex;
   gap: 12px;
   margin-top: 25px;
 }
 
-.modal-actions button,
-.okButton {
+#cartView .modal-actions button,
+#cartView .okButton {
   flex: 1;
   padding: 16px;
   border-radius: 16px;
@@ -590,26 +590,26 @@
   border: none;
 }
 
-.confirmButton,
-.okButton {
+#cartView .confirmButton,
+#cartView .okButton {
   background: var(--accent-gradient);
   color: white;
   box-shadow: 0 8px 20px rgba(255, 107, 53, 0.2);
 }
 
-.confirmButton:hover,
-.okButton:hover {
+#cartView .confirmButton:hover,
+#cartView .okButton:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 25px rgba(255, 107, 53, 0.3);
 }
 
-.cancelButton {
+#cartView .cancelButton {
   background: #f8f9fa;
   color: #666;
   border: 1px solid #eee !important;
 }
 
-.cancelButton:hover {
+#cartView .cancelButton:hover {
   background: #eee;
   color: #333;
 }

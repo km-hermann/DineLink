@@ -1,9 +1,9 @@
 /* =========================================
    PREMIUM ORDER PAGE STYLES
    ========================================= */
-:root {
-  --primary: var(--primary);
-  --primary-dark: var(--primary-dark);
+#ordersView {
+  --primary: #ff6b35;
+  --primary-dark: #f74c0e;
   --accent-gradient: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
   --success: #2ecc71;
   --danger: #e74c3c;
@@ -18,7 +18,7 @@
   --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
 }
 
-.orderTitle {
+#ordersView .orderTitle {
   background: #fff5f2;
   color: var(--primary);
   padding: 5px 15px 5px 12px;
@@ -31,7 +31,7 @@
   border-radius: 5px;
 }
 
-.orderContainer {
+#ordersView .orderContainer {
   max-width: 1100px;
   margin: 40px auto;
   padding: 0 24px 120px 24px;
@@ -42,7 +42,7 @@
 }
 
 /* --- Premium Order Card --- */
-.orderItem {
+#ordersView .orderItem {
   display: flex;
   align-items: center;
   gap: 25px;
@@ -71,12 +71,12 @@
   }
 }
 
-.orderItem:hover {
+#ordersView .orderItem:hover {
   transform: translateY(-5px);
   box-shadow: 0 15px 45px rgba(0, 0, 0, 0.12);
 }
 
-.itemImage {
+#ordersView .itemImage {
   width: 90px;
   height: 90px;
   border-radius: 18px;
@@ -86,18 +86,18 @@
   transition: transform 0.3s ease;
 }
 
-.orderItem:hover .itemImage {
+#ordersView .orderItem:hover .itemImage {
   transform: scale(1.05);
 }
 
-.itemInfo {
+#ordersView .itemInfo {
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.itemName {
+#ordersView .itemName {
   font-size: 1.3rem;
   font-weight: 800;
   color: #1a1a1a;
@@ -105,13 +105,13 @@
   letter-spacing: -0.5px;
 }
 
-.itemDetails {
+#ordersView .itemDetails {
   display: flex;
   align-items: center;
   gap: 15px;
 }
 
-.itemDetail {
+#ordersView .itemDetail {
   font-size: 0.95rem;
   font-weight: 600;
   color: #777;
@@ -120,7 +120,7 @@
   border-radius: 10px;
 }
 
-.itemPrice {
+#ordersView .itemPrice {
   font-size: 1.4rem;
   font-weight: 900;
   color: var(--success);
@@ -128,7 +128,7 @@
 }
 
 /* --- Progress Stepper --- */
-.status-stepper {
+#ordersView .status-stepper {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -137,7 +137,7 @@
   max-width: 400px;
 }
 
-.step {
+#ordersView .step {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -146,7 +146,7 @@
   position: relative;
 }
 
-.step-circle {
+#ordersView .step-circle {
   width: 14px;
   height: 14px;
   border-radius: 50%;
@@ -156,7 +156,7 @@
   border: 2px solid white;
 }
 
-.step-line {
+#ordersView .step-line {
   position: absolute;
   top: 5px;
   left: 50%;
@@ -166,11 +166,11 @@
   z-index: 1;
 }
 
-.step:last-child .step-line {
+#ordersView .step:last-child .step-line {
   display: none;
 }
 
-.step-label {
+#ordersView .step-label {
   font-size: 0.7rem;
   font-weight: 700;
   color: #999;
@@ -179,31 +179,31 @@
 }
 
 /* Active States */
-.step.active .step-circle {
+#ordersView .step.active .step-circle {
   background: var(--success);
   box-shadow: 0 0 0 4px rgba(76, 175, 80, 0.2);
   transform: scale(1.3);
 }
 
-.step.active .step-label {
+#ordersView .step.active .step-label {
   color: var(--success);
   font-weight: 800;
 }
 
-.step.completed .step-circle {
+#ordersView .step.completed .step-circle {
   background: var(--success);
 }
 
-.step.completed .step-line {
+#ordersView .step.completed .step-line {
   background: var(--success);
 }
 
-.step.completed .step-label {
+#ordersView .step.completed .step-label {
   color: var(--success);
 }
 
 /* --- Header Button Polish --- */
-.new-client-btn {
+#ordersView .new-client-btn {
   background: var(--accent-gradient);
   color: white;
   padding: 10px 20px;
@@ -218,13 +218,13 @@
   white-space: nowrap;
 }
 
-.new-client-btn:hover {
+#ordersView .new-client-btn:hover {
   transform: translateY(-2px) scale(1.05);
   box-shadow: 0 8px 25px rgba(255, 107, 53, 0.4);
 }
 
 /* --- Cancellation Styles --- */
-.client-cancel-btn {
+#ordersView .client-cancel-btn {
   padding: 10px 20px;
   margin-top: 15px;
   background: rgba(231, 76, 60, 0.08);
@@ -237,7 +237,7 @@
   transition: all 0.3s ease;
 }
 
-.client-cancel-btn:hover {
+#ordersView .client-cancel-btn:hover {
   background: var(--danger);
   color: white;
   border-color: var(--danger);
@@ -245,7 +245,7 @@
   box-shadow: 0 5px 15px rgba(231, 76, 60, 0.2);
 }
 
-.canceled-status {
+#ordersView .canceled-status {
   padding: 8px 16px;
   background: #fee;
   color: #e74c3c;
@@ -255,7 +255,7 @@
   text-transform: uppercase;
 }
 
-.cancel-reason {
+#ordersView .cancel-reason {
   font-size: 0.85rem;
   color: #e74c3c;
   background: rgba(231, 76, 60, 0.1);
@@ -268,12 +268,12 @@
 
 /* --- Mobile Redesign --- */
 @media (max-width: 630px) {
-  .orderContainer {
+  #ordersView .orderContainer {
     padding: 0 16px;
     margin: 25px 0 150px 0;
   }
 
-  .orderItem {
+  #ordersView .orderItem {
     flex-direction: column;
     align-items: flex-start;
     padding: 24px;
@@ -281,25 +281,25 @@
     gap: 20px;
   }
 
-  .itemImage {
+  #ordersView .itemImage {
     width: 100%;
     height: 180px;
     border-radius: 20px;
   }
 
-  .itemInfo {
+  #ordersView .itemInfo {
     width: 100%;
   }
 
-  .itemName {
+  #ordersView .itemName {
     font-size: 1.5rem;
   }
 
-  .itemDetails {
+  #ordersView .itemDetails {
     flex-wrap: wrap;
   }
 
-  .itemPrice {
+  #ordersView .itemPrice {
     position: absolute;
     top: 35px;
     right: 35px;
@@ -310,24 +310,24 @@
     font-size: 1.2rem;
   }
 
-  .status-stepper {
+  #ordersView .status-stepper {
     max-width: 100%;
     margin-top: 5px;
   }
 
-  .action-container {
+  #ordersView .action-container {
     width: 100%;
     margin-top: 10px;
   }
 
-  .client-cancel-btn {
+  #ordersView .client-cancel-btn {
     width: 100%;
     padding: 14px;
   }
 }
 
 /* --- Status Button States --- */
-.statusButton {
+#ordersView .statusButton {
   display: flex !important;
   align-items: center;
   justify-content: center;
@@ -343,74 +343,74 @@
   cursor: default;
 }
 
-.statusButton.pending {
+#ordersView .statusButton.pending {
   color: var(--success) !important;
   background: var(--success)14 !important;
   border: 1.5px dashed rgba(76, 175, 80, 0.3) !important;
 }
 
-.statusButton.cooking {
+#ordersView .statusButton.cooking {
   color: #e65100 !important;
   background: rgba(230, 81, 0, 0.08) !important;
   border: 1.5px dashed rgba(230, 81, 0, 0.3) !important;
 }
 
-.statusButton.ready {
+#ordersView .statusButton.ready {
   color: #0097a7 !important;
   background: rgba(0, 151, 167, 0.14) !important;
   border: 1.5px dashed rgba(0, 151, 167, 0.3) !important;
 }
 
-.statusButton.delivered {
+#ordersView .statusButton.delivered {
   color: #2196F3 !important;
   background: rgba(33, 150, 243, 0.14) !important;
   border: 1.5px dashed rgba(33, 150, 243, 0.3) !important;
 }
 
-.statusButton svg {
+#ordersView .statusButton svg {
   width: 26px;
   height: 26px;
   flex-shrink: 0;
 }
 
 /* --- Status Animations --- */
-.anim-pending {
+#ordersView .anim-pending {
   animation: spin 3s linear infinite;
   color: var(--success);
 }
 
-.anim-cooking {
+#ordersView .anim-cooking {
   color: var(--primary);
 }
 
-.anim-ready {
+#ordersView .anim-ready {
   animation: pulse 1.5s ease-in-out infinite;
   color: #0097a7;
 }
 
-.anim-delivered {
+#ordersView .anim-delivered {
   animation: pulse 1.5s ease-in-out infinite;
   color: #2196F3;
 }
 
 /* Detailed Cooking Animations */
-.fire {
+#ordersView .fire {
   fill: var(--primary);
   transform-origin: center bottom;
   animation: fireFlicker 0.6s ease-in-out infinite alternate;
 }
 
-.fire-1 {
+#ordersView .fire-1 {
   animation-delay: 0s;
   fill: #ffb703;
 }
 
-.fire-2 {
+#ordersView .fire-2 {
   animation-delay: 0.2s;
   fill: #fb8500;
 }
 
-.fire-3 {
+#ordersView .fire-3 {
   animation-delay: 0.4s;
   fill: var(--primary);
 }
@@ -427,7 +427,7 @@
   }
 }
 
-.pot-lid {
+#ordersView .pot-lid {
   animation: lidBounce 0.4s ease-in-out infinite alternate;
   transform-origin: center center;
 }
@@ -442,21 +442,21 @@
   }
 }
 
-[class^="steam-"] {
+#ordersView [class^="steam-"] {
   animation: steamRise 1.5s ease-in-out infinite;
   opacity: 0;
   stroke: #777;
 }
 
-.steam-1 {
+#ordersView .steam-1 {
   animation-delay: 0s;
 }
 
-.steam-2 {
+#ordersView .steam-2 {
   animation-delay: 0.3s;
 }
 
-.steam-3 {
+#ordersView .steam-3 {
   animation-delay: 0.6s;
 }
 
@@ -503,27 +503,27 @@
 }
 
 /* Advanced SVG Styling */
-.anim-cooking .pot-lid,
-.anim-cooking .stove {
+#ordersView .anim-cooking .pot-lid,
+#ordersView .anim-cooking .stove {
   stroke: #ff9800;
   stroke-width: 1.5;
 }
 
-.stove {
+#ordersView .stove {
   stroke: #ff9800;
   opacity: 0.6;
 }
 
-.anim-delivered path,
-.anim-delivered circle,
-.anim-delivered ellipse,
-.anim-delivered line,
-.anim-delivered polyline {
+#ordersView .anim-delivered path,
+#ordersView .anim-delivered circle,
+#ordersView .anim-delivered ellipse,
+#ordersView .anim-delivered line,
+#ordersView .anim-delivered polyline {
   stroke: #2196F3 !important;
 }
 
 /* No Orders Empty State */
-.no-orders-container {
+#ordersView .no-orders-container {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -532,15 +532,15 @@
   text-align: center;
 }
 
-.no-orders-icon {
+#ordersView .no-orders-icon {
   width: 180px;
   height: 180px;
   opacity: 0.4;
   margin-bottom: 24px;
-  animation: float 3s ease-in-out infinite;
+  animation: orderFloat 3s ease-in-out infinite;
 }
 
-@keyframes float {
+@keyframes orderFloat {
 
   0%,
   100% {
@@ -552,19 +552,19 @@
   }
 }
 
-.no-orders h2 {
+#ordersView .no-orders h2 {
   font-size: 1.8rem;
   color: #333;
   margin-bottom: 10px;
 }
 
-.no-orders p {
+#ordersView .no-orders p {
   color: #888;
   font-size: 1.1rem;
 }
 
 /* --- Paid Success Animation --- */
-.paid-success {
+#ordersView .paid-success {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -584,7 +584,7 @@
   }
 }
 
-.checkmark {
+#ordersView .checkmark {
   width: 28px;
   height: 28px;
   border-radius: 50%;
@@ -595,7 +595,7 @@
   animation: scale 0.3s ease-in-out both;
 }
 
-.checkmark__circle {
+#ordersView .checkmark__circle {
   stroke-dasharray: 166;
   stroke-dashoffset: 166;
   stroke-width: 4;
@@ -605,7 +605,7 @@
   animation: stroke 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
 }
 
-.checkmark__check {
+#ordersView .checkmark__check {
   transform-origin: 50% 50%;
   stroke-dasharray: 48;
   stroke-dashoffset: 48;
@@ -631,7 +631,7 @@
 }
 
 /* --- Received Prompt --- */
-.received-prompt {
+#ordersView .received-prompt {
   background: rgba(255, 107, 53, 0.05);
   padding: 16px;
   border-radius: 18px;
@@ -641,20 +641,20 @@
   animation: fadeIn 0.4s ease-out;
 }
 
-.received-prompt p {
+#ordersView .received-prompt p {
   margin: 0 0 12px 0;
   font-weight: 800;
   color: var(--primary);
   font-size: 0.95rem;
 }
 
-.prompt-btns {
+#ordersView .prompt-btns {
   display: flex;
   gap: 10px;
 }
 
-.btn-yes,
-.btn-no {
+#ordersView .btn-yes,
+#ordersView .btn-no {
   flex: 1;
   padding: 10px;
   border-radius: 12px;
@@ -664,28 +664,28 @@
   transition: all 0.2s ease;
 }
 
-.btn-yes {
+#ordersView .btn-yes {
   background: var(--success);
   color: white;
 }
 
-.btn-no {
+#ordersView .btn-no {
   background: #f0f0f0;
   color: #666;
 }
 
-.btn-yes:hover {
+#ordersView .btn-yes:hover {
   transform: translateY(-2px) scale(1.02);
   box-shadow: 0 6px 15px rgba(76, 175, 80, 0.3);
 }
 
-.btn-no:hover {
+#ordersView .btn-no:hover {
   background: #e5e5e5;
   transform: translateY(-1px);
 }
 
 /* Fade in for action container */
-.action-container {
+#ordersView .action-container {
   animation: fadeIn 0.5s ease-out both;
 }
 
@@ -693,7 +693,7 @@
    PAYMENT MODAL & BILL STYLES
    ========================================= */
 
-.payment-summary {
+#ordersView .payment-summary {
   width: 95% !important;
   max-width: 700px !important;
   text-align: left !important;
@@ -702,7 +702,7 @@
   border-radius: 32px !important;
 }
 
-.modal-title {
+#ordersView .modal-title {
   font-size: 1.8rem;
   font-weight: 800;
   color: #1a1a1a;
@@ -710,7 +710,7 @@
   letter-spacing: -0.5px;
 }
 
-.bill-items {
+#ordersView .bill-items {
   width: 100%;
   margin-bottom: 20px;
   max-height: 300px;
@@ -718,34 +718,34 @@
   padding-right: 10px;
 }
 
-.bill-item {
+#ordersView .bill-item {
   display: flex;
   justify-content: space-between;
   padding: 12px 0;
   border-bottom: 1px solid rgba(0, 0, 0, 0.05);
 }
 
-.bill-item-info {
+#ordersView .bill-item-info {
   display: flex;
   flex-direction: column;
 }
 
-.bill-item-name {
+#ordersView .bill-item-name {
   font-weight: 700;
   color: #333;
 }
 
-.bill-item-qty {
+#ordersView .bill-item-qty {
   font-size: 0.85rem;
   color: #888;
 }
 
-.bill-item-price {
+#ordersView .bill-item-price {
   font-weight: 800;
   color: #1a1a1a;
 }
 
-.bill-total-row {
+#ordersView .bill-total-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -757,24 +757,24 @@
   color: var(--primary);
 }
 
-.payment-methods {
+#ordersView .payment-methods {
   margin-top: 30px;
 }
 
-.payment-methods h3 {
+#ordersView .payment-methods h3 {
   font-size: 1.1rem;
   font-weight: 800;
   margin-bottom: 15px;
   color: #444;
 }
 
-.method-options {
+#ordersView .method-options {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.method-card {
+#ordersView .method-card {
   display: flex;
   align-items: center;
   gap: 15px;
@@ -785,43 +785,43 @@
   transition: all 0.3s ease;
 }
 
-.method-card:hover:not(.disabled) {
+#ordersView .method-card:hover:not(.disabled) {
   border-color: var(--primary);
   background: rgba(255, 107, 53, 0.02);
 }
 
-.method-card.active {
+#ordersView .method-card.active {
   border-color: var(--primary);
   background: rgba(255, 107, 53, 0.05);
 }
 
-.method-card.disabled {
+#ordersView .method-card.disabled {
   opacity: 0.5;
   cursor: not-allowed;
   background: #f9f9f9;
 }
 
-.method-info {
+#ordersView .method-info {
   display: flex;
   flex-direction: column;
 }
 
-.method-name {
+#ordersView .method-name {
   font-weight: 800;
   font-size: 1rem;
 }
 
-.method-note {
+#ordersView .method-note {
   font-size: 0.8rem;
   color: #888;
 }
 
-.method-card.disabled .method-note {
+#ordersView .method-card.disabled .method-note {
   color: #e74c3c;
   font-weight: 600;
 }
 
-.pay-btn {
+#ordersView .pay-btn {
   background: var(--accent-gradient);
   color: white;
   padding: 16px 24px;
@@ -834,24 +834,24 @@
   box-shadow: 0 8px 25px rgba(255, 107, 53, 0.3);
 }
 
-.pay-btn:hover {
+#ordersView .pay-btn:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 30px rgba(255, 107, 53, 0.4);
 }
 
-.payment-actions {
+#ordersView .payment-actions {
   margin-top: 30px !important;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.payment-actions button {
+#ordersView .payment-actions button {
   width: 100%;
 }
 
 /* Global Pay Bill Button - Sticky Bottom Bar */
-.pay-bill-container {
+#ordersView .pay-bill-container {
   position: fixed;
   bottom: 0;
   left: 0;
@@ -880,7 +880,7 @@
   }
 }
 
-.global-pay-btn {
+#ordersView .global-pay-btn {
   width: 100%;
   max-width: 1052px;
   /* Matching orderContainer max-width minus padding */
@@ -900,51 +900,51 @@
   transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
-.global-pay-btn:hover {
+#ordersView .global-pay-btn:hover {
   transform: translateY(-5px);
   box-shadow: 0 20px 50px rgba(255, 107, 53, 0.4);
 }
 
-.global-pay-btn svg {
+#ordersView .global-pay-btn svg {
   width: 32px;
   height: 32px;
 }
 
 /* --- Rating Modal Styles --- */
-.rating-summary {
+#ordersView .rating-summary {
   text-align: center;
   padding: 30px;
 }
 
-.rating-subtitle {
+#ordersView .rating-subtitle {
   color: #666;
   margin-bottom: 25px;
   font-size: 1rem;
 }
 
-.star-rating {
+#ordersView .star-rating {
   display: flex;
   justify-content: center;
   gap: 15px;
   margin-bottom: 30px;
 }
 
-.star {
+#ordersView .star {
   font-size: 3rem;
   color: #ddd;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
-.star:hover,
-.star.hover,
-.star.active {
+#ordersView .star:hover,
+#ordersView .star.hover,
+#ordersView .star.active {
   color: #ffc107;
   transform: scale(1.15);
   text-shadow: 0 4px 15px rgba(255, 193, 7, 0.4);
 }
 
-.rating-comment {
+#ordersView .rating-comment {
   width: 100%;
   padding: 15px;
   border: 1px solid #ddd;
@@ -957,12 +957,12 @@
   transition: border-color 0.3s;
 }
 
-.rating-comment:focus {
+#ordersView .rating-comment:focus {
   outline: none;
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.1);
 }
 
-.submit-rating-btn {
+#ordersView .submit-rating-btn {
   width: 100%;
 }

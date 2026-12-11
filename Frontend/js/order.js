@@ -1,3 +1,4 @@
+(() => {
 let products = [];
 // incremental render / pagination settings
 const pageSizeOrders = 50;
@@ -9,17 +10,13 @@ let loadMoreOrdersBtn = null;
 let lastOrdersHash = null; // used to detect backend changes
 
 function getTableNumber() {
-  let tableNumber = localStorage.getItem("tableNumber");
-  if (tableNumber) {
-    return tableNumber;
-  } else {
-    tableNumber = Math.floor(Math.random() * 100 - 1 + 1);
-    localStorage.setItem("tableNumber", tableNumber);
-    return tableNumber;
-  }
+  const stored = localStorage.getItem("tableNumber");
+  if (!stored) return null;
+  const tableNumber = parseInt(stored, 10);
+  return Number.isInteger(tableNumber) && tableNumber > 0 ? tableNumber : null;
 }
 
-const tableNumber = getTableNumber();
+let tableNumber = getTableNumber();
 const sessionId = getSessionId();
 const customerNameRaw = localStorage.getItem("customerName");
 let customerNameDisplay = "Customer";
@@ -30,9 +27,21 @@ try {
   customerNameDisplay = customerNameRaw || "Customer";
 }
 
-document.getElementById("orderTitle").innerHTML = `Table ${tableNumber} | ${customerNameDisplay}`;
+const ordertList = document.getElementById("orderContainer");
+const orderSummary = document.getElementById("summary");
+
+function updateOrderTitle() {
+  const title = document.getElementById("orderTitle");
+  if (title) title.textContent = `Table ${tableNumber || '—'} | ${customerNameDisplay}`;
+}
+updateOrderTitle();
 
 function fetchDataFromDb() {
+  if (!tableNumber) {
+    products = [];
+    renderItems();
+    return;
+  }
   fetch(getBackendUrl(`/orders/${tableNumber}/${sessionId}`))
     .then((response) => {
       console.log(response);
@@ -82,9 +91,6 @@ window.handleGuestOrderDelete = function (orderId) {
   products = [];
   renderItems();
 };
-
-const ordertList = document.getElementById("orderContainer");
-const orderSummary = document.getElementById("summary");
 
 function ensureLoadMoreOrdersButton() {
   if (!loadMoreOrdersBtn) {
@@ -734,3 +740,30 @@ async function submitRating() {
     if (window.showNotification) showNotification('Connection error.', 'danger');
   }
 }
+
+window.setGuestOrderContext = function (nextTableNumber) {
+  const parsed = parseInt(nextTableNumber, 10);
+  tableNumber = Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+  const rawName = localStorage.getItem('customerName');
+  try {
+    customerNameDisplay = rawName ? (rawName.startsWith('"') ? JSON.parse(rawName) : rawName) : 'Customer';
+  } catch {
+    customerNameDisplay = rawName || 'Customer';
+  }
+  updateOrderTitle();
+  fetchDataFromDb();
+};
+
+window.guestOrders = {
+  refresh: fetchDataFromDb,
+  render: renderItems
+};
+window.confirmItemDelivery = confirmItemDelivery;
+window.handleNotReceived = handleNotReceived;
+window.openPaymentModal = openPaymentModal;
+window.handlePayBill = handlePayBill;
+window.closeRatingModal = closeRatingModal;
+window.submitRating = submitRating;
+window.closeErrorPopUp1 = closeErrorPopUp1;
+window.closeErrorPopUp2 = closeErrorPopUp2;
+})();
