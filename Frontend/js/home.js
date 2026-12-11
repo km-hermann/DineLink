@@ -91,9 +91,20 @@ function updateDynamicGreeting() {
 // WebSocket for real-time stock and product updates
 function initWebSocket() {
   const ws = connectWebSocket({
+    onopen: () => {
+      ws.send(JSON.stringify({
+        type: 'subscribe',
+        scope: 'table',
+        tableId: `${JSON.parse(localStorage.getItem('tableNumber') || 'null')}_${getSessionId()}`
+      }));
+    },
+    onresync: () => {
+      fetchDataFromDb();
+    },
     onmessage: (event) => {
       try {
         const message = JSON.parse(event.data);
+        if (message.rev) window.dineLinkRevision = message.rev;
         if (message.type === 'product_update') {
           const idx = products.findIndex(p => String(p.id) === String(message.data.id));
           if (idx !== -1) {
@@ -109,8 +120,6 @@ function initWebSocket() {
           tags = message.data;
           renderDiscoveryTabs();
           renderFoods(searchInput.value);
-        } else if (message.type === 'dbchange' || message.type === 'init') {
-          fetchDataFromDb();
         }
       } catch (err) { console.error(err); }
     }

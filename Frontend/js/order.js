@@ -71,6 +71,14 @@ function initWebSocket() {
   const ws = connectWebSocket({
     onopen: () => {
       console.log('[WebSocket] Connected to backend for live order updates');
+      ws.send(JSON.stringify({
+        type: 'subscribe',
+        scope: 'table',
+        tableId: `${tableNumber}_${sessionId}`
+      }));
+    },
+    onresync: () => {
+      fetchDataFromDb();
     },
     onmessage: (event) => {
       try {
@@ -91,18 +99,6 @@ function initWebSocket() {
             products = [];
             renderItems();
           }
-        } else if (message.type === 'dbchange' || message.type === 'init') {
-          if (message.data && Array.isArray(message.data.orders)) {
-            const tableOrders = message.data.orders.find(o => String(o.id) === `${tableNumber}_${sessionId}`);
-            if (tableOrders) {
-              const newHash = JSON.stringify(tableOrders.items);
-              if (newHash !== lastOrdersHash) {
-                lastOrdersHash = newHash;
-                products = tableOrders.items;
-                renderItems();
-              }
-            }
-          }
         }
       } catch (err) {
         console.error('[WebSocket] Message parsing error:', err);
@@ -111,10 +107,6 @@ function initWebSocket() {
     onerror: (err) => {
       console.error('[WebSocket] Connection error:', err);
     },
-    onclose: () => {
-      console.log('[WebSocket] Disconnected. Attempting reconnect in 3s...');
-      setTimeout(initWebSocket, 3000);
-    }
   });
 }
 

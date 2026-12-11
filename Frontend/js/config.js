@@ -19,7 +19,9 @@
   // helper to build WS(s) URL
   window.getWsUrl = function () {
     const proto = (location.protocol === 'https:') ? 'wss:' : 'ws:';
-    return `${proto}//${window.APP_CONFIG.BACKEND_HOST}`;
+    const token = sessionStorage.getItem('adminToken');
+    const base = `${proto}//${window.APP_CONFIG.BACKEND_HOST}`;
+    return token ? `${base}?token=${encodeURIComponent(token)}` : base;
   };
 
   // Attach the server-issued staff token to API requests and send cookies.
@@ -48,6 +50,7 @@
     let retryCount = 0;
     let currentUrl = primary;
     let reconnectTimeout = null;
+    let lastSeenRevision = 0;
 
     function setStatus(status, details = '') {
       if (handlers.onStatusChange) {
@@ -74,6 +77,22 @@
       };
 
       ws.onmessage = (e) => {
+        try {
+          const message = JSON.parse(e.data);
+          if (Number.isInteger(message.rev)) {
+            if (lastSeenRevision > 0 && message.rev > lastSeenRevision + 1) {
+              if (handlers.onresync) {
+                handlers.onresync(lastSeenRevision, message.rev);
+              } else {
+                window.location.reload();
+              }
+            }
+            lastSeenRevision = message.rev;
+            window.dineLinkRevision = message.rev;
+          }
+        } catch {
+          // The page-specific message handler reports malformed payloads.
+        }
         if (handlers.onmessage) handlers.onmessage(e);
       };
 

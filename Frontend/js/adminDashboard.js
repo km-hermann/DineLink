@@ -115,6 +115,14 @@ async function fetchInitialData() {
 
 function initWebSocket() {
     connectWebSocket({
+        onopen: (event) => {
+            if (event && event.target) {
+                event.target.send(JSON.stringify({ type: 'subscribe', scope: 'kitchen' }));
+            }
+        },
+        onresync: () => {
+            fetchInitialData();
+        },
         onStatusChange: (status, details) => {
             const dot = document.getElementById('connStatus');
             if (!dot) return;
@@ -137,6 +145,7 @@ function initWebSocket() {
         onmessage: (event) => {
             try {
                 const message = JSON.parse(event.data);
+                if (message.rev) window.dineLinkRevision = message.rev;
                 let changed = false;
 
                 if (message.type === 'order_update') {
@@ -163,13 +172,6 @@ function initWebSocket() {
                     changed = true;
                 } else if (message.type === 'feedback_update') {
                     feedbacks = message.data;
-                    changed = true;
-                } else if (message.type === 'dbchange' || message.type === 'init') {
-                    if (message.data.products) products = message.data.products;
-                    if (message.data.orders) orders = message.data.orders;
-                    if (message.data.history) window.history_data = message.data.history;
-                    if (message.data.tags) tags = message.data.tags;
-                    if (message.data.feedback) feedbacks = message.data.feedback;
                     changed = true;
                 }
 

@@ -677,31 +677,135 @@ app.post('/feedback', (req, res) => {
 const httpServer = http.createServer(app);
 const wss = new WebSocket.Server({ server: httpServer });
 const clients = new Set();
+let liveRevision = 0;
+const liveEvents = [];
+const MAX_LIVE_EVENTS = 500;
+
+function eventIsVisibleToClient(event, client) {
+  if (client.scope === 'kitchen') {
+    return true;
+  }
+
+  if (event.type === 'order_update' || event.type === 'order_delete') {
+    const eventTableId = event.type === 'order_update'
+      ? event.data && event.data.id
+      : event.data && event.data.id;
+    return String(eventTableId || '') === String(client.tableId || '');
+  }
+
+  if (['product_update', 'product_delete', 'tags_update'].includes(event.type)) {
+    return true;
+  }
+
+  return false;
+}
 
 function broadcastChange(type, data) {
-  const message = JSON.stringify({
+  liveRevision += 1;
+  const event = {
     type,
     data,
+    rev: liveRevision,
     timestamp: nowIso()
-  });
+  };
+  liveEvents.push(event);
+  if (liveEvents.length > MAX_LIVE_EVENTS) {
+    liveEvents.splice(0, liveEvents.length - MAX_LIVE_EVENTS);
+  }
+
   for (const client of clients) {
-    if (client.readyState === WebSocket.OPEN) client.send(message);
+    if (client.readyState === WebSocket.OPEN && eventIsVisibleToClient(event, client)) {
+      client.send(JSON.stringify(event));
+    }
   }
 }
 
-wss.on('connection', (ws) => {
+app.get('/sync', (req, res) => {
+  const scope = String(req.query.scope || '');
+  const since = parseInt(req.query.since, 10);
+
+  if (!['kitchen', 'table'].includes(scope)) {
+    return res.status(400).json({ error: 'Valid scope is required' });
+  }
+  if (!Number.isInteger(since) || since < 0) {
+    return res.status(400).json({ error: 'Valid since revision is required' });
+  }
+
+  if (scope === 'kitchen') {
+    const staff = auth.verifyRequestSession(req);
+    if (!staff) return res.status(401).json({ error: 'Authentication required' });
+  } else {
+    const tableId = typeof req.query.tableId === 'string' ? req.query.tableId : '';
+    if (!tableId) return res.status(400).json({ error: 'Table id is required' });
+  }
+
+  if (since > 0 && liveEvents.length > 0 && since < liveEvents[0].rev - 1) {
+    return res.status(409).json({ error: 'Revision gap', rev: liveRevision });
+  }
+
+  const tableId = typeof req.query.tableId === 'string' ? req.query.tableId : '';
+  const events = liveEvents.filter(event => {
+    if (since > 0 && event.rev <= since) return false;
+    if (scope === 'kitchen') return true;
+    if (event.type === 'order_update' || event.type === 'order_delete') {
+      const eventTableId = event.data && event.data.id;
+      return String(eventTableId || '') === tableId;
+    }
+    return ['product_update', 'product_delete', 'tags_update'].includes(event.type);
+  });
+
+  res.json({ rev: liveRevision, events });
+});
+
+wss.on('connection', (ws, req) => {
   clients.add(ws);
+  ws.scope = 'guest';
+  ws.tableId = null;
   ws.send(JSON.stringify({
-    type: 'init',
-    data: {
-      products: readProducts(),
-      orders: readOrders(),
-      history: readHistory(),
-      tags: readTags(),
-      feedback: readFeedback()
-    },
+    type: 'connected',
+    rev: liveRevision,
     timestamp: nowIso()
   }));
+
+  ws.on('message', raw => {
+    let message;
+    try {
+      message = JSON.parse(raw.toString());
+    } catch {
+      return;
+    }
+
+    if (message.type !== 'subscribe') return;
+
+    if (message.scope === 'kitchen') {
+      const staff = auth.verifyRequestSession(req);
+      if (!staff) {
+        ws.send(JSON.stringify({
+          type: 'subscribe_rejected',
+          error: 'Authentication required',
+          rev: liveRevision
+        }));
+        ws.close();
+        return;
+      }
+      ws.scope = 'kitchen';
+      ws.tableId = null;
+    } else if (message.scope === 'table' && typeof message.tableId === 'string') {
+      ws.scope = 'table';
+      ws.tableId = message.tableId;
+    } else {
+      ws.scope = 'guest';
+      ws.tableId = null;
+    }
+
+    ws.send(JSON.stringify({
+      type: 'subscribed',
+      scope: ws.scope,
+      tableId: ws.tableId,
+      rev: liveRevision,
+      timestamp: nowIso()
+    }));
+  });
 
   ws.on('close', () => clients.delete(ws));
   ws.on('error', () => clients.delete(ws));
