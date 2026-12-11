@@ -155,4 +155,8 @@ UMLs/
 Thumbs.db
 Desktop.ini
 Backend/db.json
+Backend/dinelink.db
+Backend/dinelink.db-shm
+Backend/dinelink.db-wal
 Backend/test_feedback.js
+dinelink_lan_audit_d7ca1f1f.plan.md

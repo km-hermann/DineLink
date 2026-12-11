@@ -15,6 +15,7 @@ document.getElementById('loginBtn').addEventListener('click', async function () 
       headers: {
         'Content-Type': 'application/json'
       },
+      credentials: 'include',
       body: JSON.stringify({ username, password })
     });
 

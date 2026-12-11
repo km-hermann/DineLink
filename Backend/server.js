@@ -1,672 +1,401 @@
 const WebSocket = require('ws');
-const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const express = require('express');
+const crypto = require('crypto');
 
-// Create Express app
+const { initDatabase } = require('./db');
+const { createAuthHelpers, SESSION_COOKIE_NAME } = require('./auth');
+
+const db = initDatabase();
 const app = express();
+const auth = createAuthHelpers(db);
 
-// CORS middleware
+app.disable('x-powered-by');
 app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Content-Type, Accept');
-  if (req.method === 'OPTIONS') {
-    res.sendStatus(200);
-  } else {
-    next();
-  }
+  res.header('Access-Control-Allow-Headers', 'Content-Type, Accept, Authorization');
+  res.header('Access-Control-Allow-Credentials', 'true');
+  res.header('Access-Control-Allow-Origin', req.headers.origin || '*');
+  res.header('Vary', 'Origin');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
 });
-
-// JSON body parser
-app.use(express.json());
-
-// Serve static files from Frontend
+app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, '../Frontend')));
 
-// Load db.json
-const dbFilePath = path.join(__dirname, 'db.json');
-
-function loadDb() {
-  try {
-    const data = fs.readFileSync(dbFilePath, 'utf-8');
-    return JSON.parse(data);
-  } catch (err) {
-    console.error('[Server] Error loading db.json:', err.message);
-    return {};
-  }
+function nowIso() {
+  return new Date().toISOString();
 }
 
-function saveDb(data) {
-  try {
-    fs.writeFileSync(dbFilePath, JSON.stringify(data, null, 2), 'utf-8');
-  } catch (err) {
-    console.error('[Server] Error saving db.json:', err.message);
-  }
+function makeId(prefix) {
+  return `${prefix}_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`;
 }
 
-// Sequential Execution Queue for Atomic DB Operations
-let dbQueue = Promise.resolve();
-async function executeDbAction(actionFn) {
-  return new Promise((resolve, reject) => {
-    dbQueue = dbQueue.then(async () => {
-      try {
-        const db = loadDb();
-        const result = await actionFn(db);
-        saveDb(db);
-        resolve(result);
-      } catch (err) {
-        console.error('[DB Queue] Action failed:', err.message);
-        reject(err);
-      }
-    });
-  });
+function readProducts() {
+  return db.prepare(`
+    SELECT id, name, description, price, image, stock, category, cooking_time AS cookingTime, tags_json
+    FROM products
+    ORDER BY name
+  `).all().map(row => ({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    price: row.price,
+    image: row.image,
+    stock: row.stock,
+    category: row.category,
+    cookingTime: row.cookingTime,
+    tags: JSON.parse(row.tags_json || '[]')
+  }));
 }
 
-// REST API endpoints
-app.get('/products', (req, res) => {
-  const db = loadDb();
-  res.json(db.products || []);
-});
+function readTags() {
+  return db.prepare(`SELECT name FROM tags ORDER BY name`).all();
+}
 
-// Products CRUD
-app.post('/products', async (req, res) => {
-  try {
-    const newProduct = await executeDbAction(db => {
-      const products = db.products || [];
-      const id = (Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
-      const prod = { id: String(id), ...req.body };
-      products.push(prod);
-      db.products = products;
-      return prod;
-    });
-    broadcastChange('product_update', newProduct);
-    res.json(newProduct);
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
+function readOrders() {
+  const orders = db.prepare(`
+    SELECT id, tab_id, table_number AS tableNumber, customer_name AS customerName,
+           session_id AS sessionId, created_at AS createdAt
+    FROM orders
+  `).all();
 
-app.patch('/products/:id', async (req, res) => {
-  try {
-    const updated = await executeDbAction(db => {
-      const products = db.products || [];
-      const idx = products.findIndex(p => String(p.id) === String(req.params.id));
-      if (idx !== -1) {
-        products[idx] = { ...products[idx], ...req.body };
-        db.products = products;
-        return products[idx];
-      }
-      return null;
-    });
-    if (updated) {
-      broadcastChange('product_update', updated);
-      res.json(updated);
-    } else res.status(404).json({ error: 'Not found' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
+  return orders.map(order => ({
+    ...order,
+    items: db.prepare(`
+      SELECT order_id AS orderId, product_id AS id, name, description, image, category,
+             cooking_time AS cookingTime, unit_price AS price, qty, line_total AS lineTotal,
+             status, cancel_reason AS cancelReason, order_time AS orderTime,
+             status_at AS statusAt, paid_at AS paidAt
+      FROM order_items
+      WHERE parent_order_id = ? AND archived_at IS NULL
+      ORDER BY order_time
+    `).all(order.id)
+  })).filter(order => order.items.length > 0);
+}
 
-app.delete('/products/:id', async (req, res) => {
-  try {
-    await executeDbAction(db => {
-      const products = db.products || [];
-      db.products = products.filter(p => String(p.id) !== String(req.params.id));
-    });
-    broadcastChange('product_delete', { id: req.params.id });
-    res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
+function readHistory() {
+  return db.prepare(`
+    SELECT oi.order_id AS orderId, oi.product_id AS id, oi.name, oi.description,
+           oi.image, oi.category, oi.cooking_time AS cookingTime,
+           oi.unit_price AS price, oi.qty, oi.status, oi.order_time AS orderTime,
+           oi.status_at AS statusAt, oi.paid_at AS paidAt, oi.archived_at AS archivedAt,
+           o.table_number AS tableNumber, o.customer_name AS customerName,
+           o.session_id AS sessionId
+    FROM order_items oi
+    JOIN orders o ON o.id = oi.parent_order_id
+    WHERE oi.archived_at IS NOT NULL
+    ORDER BY oi.archived_at DESC
+  `).all();
+}
 
-app.get('/orders', (req, res) => {
-  const db = loadDb();
-  res.json(db.orders || []);
-});
-
-app.get('/orders/:tableId/:sessionId', (req, res) => {
-  const db = loadDb();
-  const orders = db.orders || [];
-  const fullId = `${req.params.tableId}_${req.params.sessionId}`;
-  const order = orders.find(o => String(o.id) === fullId);
-  if (order) {
-    res.json(order);
-  } else {
-    res.json({ items: [] }); // Return empty items if no session order found
-  }
-});
-
-app.put('/orders/:id', async (req, res) => {
-  try {
-    const updated = await executeDbAction(db => {
-      const orders = db.orders || [];
-      const idx = orders.findIndex(o => String(o.id) === String(req.params.id));
-      if (idx !== -1) {
-        orders[idx] = { ...orders[idx], ...req.body };
-        db.orders = orders;
-        return orders[idx];
-      }
-      return null;
-    });
-    if (updated) {
-      broadcastChange('order_update', updated);
-      res.json(updated);
-    } else res.status(404).json({ error: 'Not found' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-// Atomic Item Status Update
-app.put('/orders/:orderId/item/:itemId', async (req, res) => {
-  try {
-    const { status } = req.body;
-    const result = await executeDbAction(db => {
-      const orders = db.orders || [];
-      const orderIdx = orders.findIndex(o => String(o.id) === String(req.params.orderId));
-      if (orderIdx !== -1) {
-        const itemIdx = orders[orderIdx].items.findIndex(i => String(i.orderId) === String(req.params.itemId));
-        if (itemIdx !== -1) {
-          orders[orderIdx].items[itemIdx].status = status;
-          orders[orderIdx].items[itemIdx].statusAt = new Date().toISOString();
-          db.orders = orders;
-          return { success: true, order: orders[orderIdx], item: orders[orderIdx].items[itemIdx] };
-        }
-      }
-      return null;
-    });
-
-    if (result) {
-      broadcastChange('order_update', result.order);
-      return res.json({ success: true, item: result.item });
-    }
-    res.status(404).json({ error: 'Order or Item not found' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-app.post('/orders', async (req, res) => {
-  try {
-    const order = await executeDbAction(db => {
-      const orders = db.orders || [];
-      const products = db.products || [];
-      const { id, tableNumber, customerName, sessionId, items } = req.body;
-      let existingOrder = orders.find(o => o.id === id);
-
-      // Reduce stock for new items
-      items.forEach(item => {
-        const pIdx = products.findIndex(p => String(p.id) === String(item.id));
-        if (pIdx !== -1) {
-          products[pIdx].stock = Math.max(0, (products[pIdx].stock || 0) - (item.qty || 1));
-          broadcastChange('product_update', products[pIdx]);
-        }
-      });
-
-      if (existingOrder) {
-        existingOrder.items = [...existingOrder.items, ...items];
-      } else {
-        existingOrder = {
-          id: id,
-          tableNumber,
-          customerName,
-          sessionId,
-          items: items,
-          createdAt: new Date().toISOString()
-        };
-        orders.push(existingOrder);
-      }
-      db.orders = orders;
-      db.products = products;
-      return existingOrder;
-    });
-    broadcastChange('order_update', order);
-    res.json(order);
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-// Guest Delivery Confirmation
-app.post('/orders/confirm-delivery', async (req, res) => {
-  try {
-    const { tableId, orderItemId } = req.body;
-    const result = await executeDbAction(db => {
-      const orders = db.orders || [];
-      const oIdx = orders.findIndex(o => String(o.id) === String(tableId));
-      if (oIdx !== -1) {
-        const order = orders[oIdx];
-        const item = order.items.find(i => String(i.orderId) === String(orderItemId));
-        if (item) {
-          item.status = 'delivered';
-          item.statusAt = new Date().toISOString();
-          return { success: true, order };
-        }
-      }
-      return null;
-    });
-
-    if (result) {
-      broadcastChange('order_update', result.order);
-      return res.json({ success: true, message: 'Confirmed. Enjoy your meal!' });
-    }
-    res.status(404).json({ error: 'Item not found' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-
-// Payment Endpoint
-app.post('/orders/pay', async (req, res) => {
-  try {
-    const { tableId, orderItemId } = req.body;
-    const result = await executeDbAction(db => {
-      const orders = db.orders || [];
-      const oIdx = orders.findIndex(o => o.id === tableId);
-      if (oIdx !== -1) {
-        const order = orders[oIdx];
-        const item = order.items.find(i => i.orderId === orderItemId);
-        if (item) {
-          item.status = 'paid';
-          item.paidAt = new Date().toISOString();
-          item.statusAt = item.paidAt;
-          return { success: true, order };
-        }
-      }
-      return null;
-    });
-
-    if (result) {
-      broadcastChange('order_update', result.order);
-      return res.json({ success: true, message: 'Payment recorded. Archiving soon.' });
-    }
-    res.status(404).json({ error: 'Item not found' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-// Client Cancellation (Immediate Deletion)
-app.delete('/orders/:orderId/item/:itemId', async (req, res) => {
-  try {
-    const { orderId, itemId } = req.params;
-    const result = await executeDbAction(db => {
-      const orders = db.orders || [];
-      const products = db.products || [];
-      const oIdx = orders.findIndex(o => String(o.id) === String(orderId));
-      if (oIdx !== -1) {
-        const order = orders[oIdx];
-        const itemIdx = order.items.findIndex(i => String(i.orderId) === String(itemId));
-        if (itemIdx !== -1) {
-          const item = order.items[itemIdx];
-          if (item.status === 'pending') {
-            // Return stock on client cancellation
-            const pIdx = products.findIndex(p => String(p.id) === String(item.id));
-            if (pIdx !== -1) {
-              products[pIdx].stock = (products[pIdx].stock || 0) + (item.qty || 1);
-              broadcastChange('product_update', products[pIdx]);
-            }
-
-            order.items.splice(itemIdx, 1);
-            db.products = products;
-            if (order.items.length === 0) {
-              orders.splice(oIdx, 1);
-              return { type: 'delete', id: orderId };
-            }
-            return { type: 'update', order };
-          }
-          return { error: 'In-progress' };
-        }
-      }
-      return null;
-    });
-
-    if (result) {
-      if (result.error) return res.status(403).json({ error: 'Cannot cancel an order that is already in progress' });
-      if (result.type === 'delete') broadcastChange('order_delete', { id: result.id });
-      else broadcastChange('order_update', result.order);
-      return res.json({ success: true, message: 'Item deleted' });
-    }
-    res.status(404).json({ error: 'Item not found' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-// Admin Cancellation (Delayed Deletion)
-app.patch('/orders/:orderId/item/:itemId/cancel', async (req, res) => {
-  try {
-    const { orderId, itemId } = req.params;
-    const { reason } = req.body;
-    const result = await executeDbAction(db => {
-      const orders = db.orders || [];
-      const oIdx = orders.findIndex(o => String(o.id) === String(orderId));
-      if (oIdx !== -1) {
-        const order = orders[oIdx];
-        const item = order.items.find(i => String(i.orderId) === String(itemId));
-        if (item) {
-          if (['ready', 'delivered', 'paid'].includes(item.status)) return { error: 'Restricted' };
-          item.status = 'canceled';
-          item.cancelReason = reason || 'Admin cancelled';
-          item.statusAt = new Date().toISOString();
-          return { success: true, order };
-        }
-      }
-      return null;
-    });
-
-    if (result) {
-      if (result.error) return res.status(403).json({ error: 'Cannot cancel ready, delivered or paid items' });
-      broadcastChange('order_update', result.order);
-      return res.json({ success: true, message: 'Item canceled. Deleting in 30s.' });
-    }
-    res.status(404).json({ error: 'Item not found' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-app.delete('/orders/:id', async (req, res) => {
-  try {
-    await executeDbAction(db => {
-      const orders = db.orders || [];
-      db.orders = orders.filter(o => String(o.id) !== String(req.params.id));
-    });
-    broadcastChange('order_delete', { id: req.params.id });
-    res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
+function readFeedback() {
+  return db.prepare(`
+    SELECT id, rating, customer_name AS customerName, table_number AS tableNumber,
+           session_id AS sessionId, comment, created_at AS createdAt
+    FROM feedback
+    ORDER BY created_at DESC
+  `).all();
+}
 
 app.post('/login', (req, res) => {
-  const { username, password } = req.body;
-  const db = loadDb();
-  const admins = db.admins || [];
+  const username = typeof req.body.username === 'string' ? req.body.username.trim() : '';
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+  const result = auth.authenticateCredentials(username, password);
+  if (!result) return res.status(401).json({ success: false, error: 'Invalid credentials' });
 
-  const admin = admins.find(a => a.username === username && a.password === password);
-
-  if (admin) {
-    // Generate a simple token (in a real app, use JWT)
-    const token = Buffer.from(`${username}:${Date.now()}`).toString('base64');
-    res.json({ success: true, token, user: { username: admin.username } });
-  } else {
-    res.status(401).json({ success: false, error: 'Invalid credentials' });
-  }
+  res.cookie(SESSION_COOKIE_NAME, result.token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: req.secure === true,
+    maxAge: auth.SESSION_TTL_MS,
+    path: '/'
+  });
+  return res.json({ success: true, token: result.token, user: result.user });
 });
 
-app.get('/admins', (req, res) => {
-  const db = loadDb();
-  const admins = db.admins || [];
+app.post('/logout', (req, res) => {
+  auth.revokeRequestSession(req);
+  res.clearCookie(SESSION_COOKIE_NAME, { httpOnly: true, sameSite: 'lax', path: '/' });
+  res.json({ success: true });
+});
+
+app.get('/auth/me', (req, res) => {
+  const staff = auth.verifyRequestSession(req);
+  if (!staff) return res.status(401).json({ authenticated: false });
+  return res.json({ authenticated: true, user: staff });
+});
+
+app.get('/admins', auth.requireAdmin, (req, res) => {
+  const admins = db.prepare(`SELECT id, username, role FROM admins ORDER BY username`).all();
   res.json(admins);
 });
 
-app.get('/history', (req, res) => {
-  const db = loadDb();
-  res.json(db.history || []);
+app.get('/products', (req, res) => res.json(readProducts()));
+
+app.post('/products', auth.requireAdmin, (req, res) => {
+  const body = req.body || {};
+  if (!body.name || body.price === undefined) {
+    return res.status(400).json({ error: 'Name and price are required' });
+  }
+  const product = {
+    id: body.id ? String(body.id) : makeId('p'),
+    name: String(body.name),
+    description: String(body.description || ''),
+    price: Math.max(0, Math.round(Number(body.price) || 0)),
+    image: String(body.image || 'img/standard.jpg'),
+    stock: Math.max(0, Math.round(Number(body.stock) || 0)),
+    category: String(body.category || 'Main Course'),
+    cookingTime: Math.max(0, Math.round(Number(body.cookingTime) || 15)),
+    tags: Array.isArray(body.tags) ? body.tags.map(String) : []
+  };
+  const stamp = nowIso();
+  db.prepare(`
+    INSERT INTO products (id, name, description, price, image, stock, category, cooking_time, tags_json, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(product.id, product.name, product.description, product.price, product.image, product.stock,
+    product.category, product.cookingTime, JSON.stringify(product.tags), stamp, stamp);
+  broadcastChange('product_update', product);
+  res.status(201).json(product);
 });
 
-// Tags CRUD
-app.get('/tags', (req, res) => {
-  const db = loadDb();
-  res.json(db.tags || []);
+app.patch('/products/:id', auth.requireAdmin, (req, res) => {
+  const existing = db.prepare(`SELECT * FROM products WHERE id = ?`).get(String(req.params.id));
+  if (!existing) return res.status(404).json({ error: 'Not found' });
+  const body = req.body || {};
+  const product = {
+    id: existing.id,
+    name: body.name !== undefined ? String(body.name) : existing.name,
+    description: body.description !== undefined ? String(body.description) : existing.description,
+    price: body.price !== undefined ? Math.max(0, Math.round(Number(body.price) || 0)) : existing.price,
+    image: body.image !== undefined ? String(body.image) : existing.image,
+    stock: body.stock !== undefined ? Math.max(0, Math.round(Number(body.stock) || 0)) : existing.stock,
+    category: body.category !== undefined ? String(body.category) : existing.category,
+    cookingTime: body.cookingTime !== undefined
+      ? Math.max(0, Math.round(Number(body.cookingTime) || 15))
+      : existing.cooking_time,
+    tags: body.tags !== undefined
+      ? (Array.isArray(body.tags) ? body.tags.map(String) : [])
+      : JSON.parse(existing.tags_json || '[]')
+  };
+  db.prepare(`
+    UPDATE products SET name=?, description=?, price=?, image=?, stock=?, category=?,
+                        cooking_time=?, tags_json=?, updated_at=? WHERE id=?
+  `).run(product.name, product.description, product.price, product.image, product.stock,
+    product.category, product.cookingTime, JSON.stringify(product.tags), nowIso(), product.id);
+  broadcastChange('product_update', product);
+  res.json(product);
 });
 
-app.post('/tags', async (req, res) => {
-  try {
-    const tags = await executeDbAction(db => {
-      const tags = db.tags || [];
-      if (!tags.find(t => t.name === req.body.name)) {
-        tags.push(req.body);
-        db.tags = tags;
-      }
-      return tags;
-    });
-    broadcastChange('tags_update', tags);
-    res.json(tags);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+app.delete('/products/:id', auth.requireAdmin, (req, res) => {
+  const result = db.prepare(`DELETE FROM products WHERE id = ?`).run(String(req.params.id));
+  if (result.changes === 0) return res.status(404).json({ error: 'Not found' });
+  broadcastChange('product_delete', { id: req.params.id });
+  res.json({ success: true });
 });
 
-app.delete('/tags/:name', async (req, res) => {
-  try {
-    const tags = await executeDbAction(db => {
-      const tags = db.tags || [];
-      db.tags = tags.filter(t => t.name !== req.params.name);
-      return db.tags;
-    });
-    broadcastChange('tags_update', tags);
-    res.json(tags);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+app.patch('/products/:id/recharge', auth.requireAdmin, (req, res) => {
+  const amount = Math.round(Number(req.body.amount));
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return res.status(400).json({ error: 'Amount must be a positive number' });
+  }
+  const existing = db.prepare(`SELECT * FROM products WHERE id = ?`).get(String(req.params.id));
+  if (!existing) return res.status(404).json({ error: 'Product not found' });
+
+  db.transaction(() => {
+    db.prepare(`UPDATE products SET stock=stock+?, updated_at=? WHERE id=?`)
+      .run(amount, nowIso(), existing.id);
+    db.prepare(`
+      INSERT INTO stock_moves (product_id, delta, reason, ref_id, actor, created_at)
+      VALUES (?, ?, 'staff_recharge', NULL, ?, ?)
+    `).run(existing.id, amount, req.staff.username, nowIso());
+  })();
+
+  const updated = db.prepare(`SELECT * FROM products WHERE id = ?`).get(existing.id);
+  const product = {
+    id: updated.id,
+    name: updated.name,
+    description: updated.description,
+    price: updated.price,
+    image: updated.image,
+    stock: updated.stock,
+    category: updated.category,
+    cookingTime: updated.cooking_time,
+    tags: JSON.parse(updated.tags_json || '[]')
+  };
+  broadcastChange('product_update', product);
+  res.json(product);
 });
 
-// Feedback Endpoints
-app.get('/feedback', (req, res) => {
-  const db = loadDb();
-  res.json(db.feedback || []);
+app.get('/orders', (req, res) => res.json(readOrders()));
+
+app.get('/orders/:tableId/:sessionId', (req, res) => {
+  const fullId = `${req.params.tableId}_${req.params.sessionId}`;
+  const order = readOrders().find(o => String(o.id) === fullId);
+  res.json(order || { items: [] });
 });
 
-app.post('/feedback', async (req, res) => {
-  try {
-    const { rating, customerName, tableNumber, sessionId, comment } = req.body;
-    const feedbackList = await executeDbAction(db => {
-      const feedback = db.feedback || [];
-      feedback.push({
-        id: 'fb_' + Date.now(),
-        rating,
-        customerName: customerName || 'Guest',
-        tableNumber,
-        sessionId,
-        comment: comment || '',
-        createdAt: new Date().toISOString()
-      });
-      db.feedback = feedback;
-      return feedback;
-    });
-    broadcastChange('feedback_update', feedbackList);
-    res.json({ success: true, feedback: feedbackList });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+app.put('/orders/:id', auth.requireAdmin, (req, res) => {
+  res.status(403).json({ error: 'Replace-order mutations are not allowed' });
 });
 
-// Feedback Endpoints
-app.get('/feedback', (req, res) => {
-  const db = loadDb();
-  res.json(db.feedback || []);
+app.put('/orders/:orderId/item/:itemId', auth.requireAdmin, (req, res) => {
+  const item = db.prepare(`SELECT * FROM order_items WHERE order_id=?`).get(String(req.params.itemId));
+  if (!item) return res.status(404).json({ error: 'Order or Item not found' });
+  const parent = db.prepare(`SELECT id FROM orders WHERE id=?`).get(String(req.params.orderId));
+  if (!parent || item.parent_order_id !== parent.id) {
+    return res.status(404).json({ error: 'Order or Item not found' });
+  }
+
+  const nextStatus = item.status === 'pending'
+    ? 'cooking'
+    : item.status === 'cooking'
+      ? 'ready'
+      : null;
+  if (!nextStatus) return res.status(409).json({ error: `Cannot advance status from ${item.status}` });
+  db.prepare(`UPDATE order_items SET status=?, status_at=? WHERE order_id=?`)
+    .run(nextStatus, nowIso(), item.order_id);
+
+  const order = readOrders().find(o => o.id === req.params.orderId);
+  broadcastChange('order_update', order);
+  res.json({ success: true, item: order.items.find(i => i.orderId === item.order_id) });
 });
 
-app.post('/feedback', async (req, res) => {
-  try {
-    const { rating, customerName, tableNumber, sessionId, comment } = req.body;
-    const feedbackList = await executeDbAction(db => {
-      const feedback = db.feedback || [];
-      feedback.push({
-        id: 'fb_' + Date.now(),
-        rating,
-        customerName: customerName || 'Guest',
-        tableNumber,
-        sessionId,
-        comment: comment || '',
-        createdAt: new Date().toISOString()
-      });
-      db.feedback = feedback;
-      return feedback;
-    });
-    broadcastChange('feedback_update', feedbackList);
-    res.json({ success: true, feedback: feedbackList });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+app.post('/orders', (req, res) => {
+  res.status(503).json({ error: 'Order placement migration is handled in the next implementation step' });
 });
 
-// Stock Recharge
-app.patch('/products/:id/recharge', async (req, res) => {
-  try {
-    const updated = await executeDbAction(db => {
-      const products = db.products || [];
-      const idx = products.findIndex(p => String(p.id) === String(req.params.id));
-      if (idx !== -1) {
-        products[idx].stock = (products[idx].stock || 0) + parseInt(req.body.amount);
-        db.products = products;
-        return products[idx];
-      }
-      return null;
-    });
-    if (updated) {
-      broadcastChange('product_update', updated);
-      res.json(updated);
-    } else res.status(404).json({ error: 'Product not found' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+app.post('/orders/confirm-delivery', (req, res) => {
+  res.status(503).json({ error: 'Delivery transitions are handled in the next implementation step' });
 });
 
-// Create HTTP server
+app.post('/orders/pay', auth.requireAdmin, (req, res) => {
+  res.status(503).json({ error: 'Staff payment collection is handled in the next implementation step' });
+});
+
+app.delete('/orders/:orderId/item/:itemId', (req, res) => {
+  res.status(503).json({ error: 'Cancellation migration is handled in the next implementation step' });
+});
+
+app.patch('/orders/:orderId/item/:itemId/cancel', auth.requireAdmin, (req, res) => {
+  const item = db.prepare(`SELECT * FROM order_items WHERE order_id=?`).get(String(req.params.itemId));
+  if (!item) return res.status(404).json({ error: 'Order or Item not found' });
+  if (item.parent_order_id !== req.params.orderId) {
+    return res.status(404).json({ error: 'Order or Item not found' });
+  }
+  if (['ready', 'served', 'awaiting_cash', 'paid', 'canceled'].includes(item.status)) {
+    return res.status(409).json({ error: 'Item cannot be canceled in its current status' });
+  }
+  const stamp = nowIso();
+  db.transaction(() => {
+    db.prepare(`UPDATE order_items SET status='canceled', cancel_reason=?, status_at=? WHERE order_id=?`)
+      .run(String(req.body.reason || 'Admin cancelled'), stamp, item.order_id);
+    db.prepare(`UPDATE products SET stock=stock+?, updated_at=? WHERE id=?`)
+      .run(item.qty, stamp, item.product_id);
+  })();
+  const order = readOrders().find(o => o.id === req.params.orderId);
+  broadcastChange('order_update', order);
+  res.json({ success: true, message: 'Item canceled' });
+});
+
+app.delete('/orders/:id', auth.requireAdmin, (req, res) => {
+  const result = db.prepare(`DELETE FROM orders WHERE id=?`).run(String(req.params.id));
+  if (result.changes === 0) return res.status(404).json({ error: 'Not found' });
+  broadcastChange('order_delete', { id: req.params.id });
+  res.json({ success: true });
+});
+
+app.get('/history', (req, res) => res.json(readHistory()));
+
+app.get('/tags', (req, res) => res.json(readTags()));
+
+app.post('/tags', auth.requireAdmin, (req, res) => {
+  const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+  if (!name) return res.status(400).json({ error: 'Tag name is required' });
+  db.prepare(`INSERT OR IGNORE INTO tags (name) VALUES (?)`).run(name);
+  const tags = readTags();
+  broadcastChange('tags_update', tags);
+  res.json(tags);
+});
+
+app.delete('/tags/:name', auth.requireAdmin, (req, res) => {
+  db.prepare(`DELETE FROM tags WHERE name=?`).run(String(req.params.name));
+  const tags = readTags();
+  broadcastChange('tags_update', tags);
+  res.json(tags);
+});
+
+app.get('/feedback', (req, res) => res.json(readFeedback()));
+
+app.post('/feedback', (req, res) => {
+  const rating = parseInt(req.body.rating, 10);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ error: 'Rating must be between 1 and 5' });
+  }
+  const feedback = {
+    id: makeId('fb'),
+    rating,
+    customerName: String(req.body.customerName || 'Guest').slice(0, 100),
+    tableNumber: req.body.tableNumber !== undefined ? String(req.body.tableNumber).slice(0, 30) : null,
+    sessionId: req.body.sessionId ? String(req.body.sessionId).slice(0, 100) : null,
+    comment: String(req.body.comment || '').slice(0, 1000),
+    createdAt: nowIso()
+  };
+  db.prepare(`
+    INSERT INTO feedback (id, rating, customer_name, table_number, session_id, comment, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(feedback.id, feedback.rating, feedback.customerName, feedback.tableNumber,
+    feedback.sessionId, feedback.comment, feedback.createdAt);
+  broadcastChange('feedback_update', readFeedback());
+  res.status(201).json({ success: true, feedback: readFeedback() });
+});
+
 const httpServer = http.createServer(app);
-
-// Create WebSocket server
 const wss = new WebSocket.Server({ server: httpServer });
 const clients = new Set();
 
 function broadcastChange(type, data) {
   const message = JSON.stringify({
-    type: type,
-    data: data,
-    timestamp: new Date().toISOString()
+    type,
+    data,
+    timestamp: nowIso()
   });
-
-  clients.forEach(client => {
-    if (client.readyState === WebSocket.OPEN) {
-      try {
-        client.send(message);
-      } catch (err) {
-        console.error('[WebSocket] Error sending to client:', err.message);
-        clients.delete(client);
-      }
-    }
-  });
-
-  if (clients.size > 0) {
-    console.log(`[WebSocket] Change broadcast (${type}) to ${clients.size} client(s)`);
+  for (const client of clients) {
+    if (client.readyState === WebSocket.OPEN) client.send(message);
   }
 }
 
-// Watch db.json for external changes
-let watchTimeout;
-fs.watch(dbFilePath, (eventType, filename) => {
-  clearTimeout(watchTimeout);
-  watchTimeout = setTimeout(() => {
-    try {
-      const db = loadDb();
-      broadcastChange('dbchange', db); // External edits still send full state
-      console.log(`[Watch] db.json changed - broadcasting full state`);
-    } catch (err) {
-      console.error('[Watch] Error:', err.message);
-    }
-  }, 300);
-});
-
-// WebSocket connection handler
 wss.on('connection', (ws) => {
-  console.log(`[WebSocket] New client connected. Total: ${clients.size + 1}`);
   clients.add(ws);
+  ws.send(JSON.stringify({
+    type: 'init',
+    data: {
+      products: readProducts(),
+      orders: readOrders(),
+      history: readHistory(),
+      tags: readTags(),
+      feedback: readFeedback()
+    },
+    timestamp: nowIso()
+  }));
 
-  // Send initial db state
-  try {
-    const db = loadDb();
-    ws.send(JSON.stringify({
-      type: 'init',
-      data: db,
-      timestamp: new Date().toISOString()
-    }));
-  } catch (err) {
-    console.error('[WebSocket] Error sending init:', err.message);
-  }
-
-  ws.on('close', () => {
-    clients.delete(ws);
-    console.log(`[WebSocket] Client disconnected. Total: ${clients.size}`);
-  });
-
-  ws.on('error', (err) => {
-    console.error('[WebSocket] Client error:', err.message);
-    clients.delete(ws);
-  });
+  ws.on('close', () => clients.delete(ws));
+  ws.on('error', () => clients.delete(ws));
 });
 
-// Start server
 const PORT = process.env.PORT || 3000;
 httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`\n[✓ Server] Started on http://localhost:${PORT}`);
-  console.log(`[✓ WebSocket] Ready on ws://localhost:${PORT}`);
-  console.log(`[✓ Watch] Monitoring db.json for changes\n`);
+  console.log(`[Server] DineLink listening on http://0.0.0.0:${PORT}`);
+  console.log(`[Server] SQLite database: ${process.env.DB_PATH || path.join(__dirname, 'dinelink.db')}`);
 });
 
-// Graceful shutdown
-process.on('SIGTERM', () => {
-  console.log('[Server] Shutting down...');
-  wss.clients.forEach(ws => ws.close());
-  httpServer.close();
-  process.exit(0);
-});
-
-process.on('SIGINT', () => {
-  console.log('\n[Server] Shutting down...');
-  wss.clients.forEach(ws => ws.close());
-  httpServer.close();
-  process.exit(0);
-});
-
-/**
- * Robust Background Archiver
- * Runs every 10 seconds to move "paid" or "canceled" items to history after 30s.
- */
-
-
-function startArchiver() {
-  console.log('[Archiver] Background worker started');
-  setInterval(async () => {
-    try {
-      await executeDbAction(async db => {
-        const orders = db.orders || [];
-        const history = db.history || [];
-        const products = db.products || [];
-        let changed = false;
-        const ARCHIVE_DELAY_MS = 30000;
-        const now = Date.now();
-
-        for (let oIdx = orders.length - 1; oIdx >= 0; oIdx--) {
-          const order = orders[oIdx];
-          let orderChanged = false;
-
-          for (let iIdx = order.items.length - 1; iIdx >= 0; iIdx--) {
-            const item = order.items[iIdx];
-            if (!['paid', 'canceled'].includes(item.status)) continue;
-            if (!item.statusAt) continue;
-
-            const lastStatusChange = new Date(item.statusAt).getTime();
-            if (now - lastStatusChange < ARCHIVE_DELAY_MS) continue;
-
-            if (item.status === 'paid') {
-              console.log(`[Archiver] Archiving PAID item: ${item.name} for Table ${order.tableNumber}`);
-              history.push({
-                ...item,
-                tableNumber: order.tableNumber,
-                sessionId: order.sessionId,
-                customerName: order.customerName,
-                archivedAt: new Date().toISOString()
-              });
-
-
-              // Stock was already reduced at order placement.
-            } else if (item.status === 'canceled') {
-              // Return stock for canceled items
-              const prodIdx = products.findIndex(p => String(p.id) === String(item.id));
-              if (prodIdx !== -1) {
-                products[prodIdx].stock = (products[prodIdx].stock || 0) + (item.qty || 1);
-                broadcastChange('product_update', products[prodIdx]);
-              }
-              console.log(`[Archiver] Removing CANCELED item: ${item.name} (Stock returned)`);
-            }
-            order.items.splice(iIdx, 1);
-            orderChanged = true;
-            changed = true;
-          }
-
-          if (orderChanged) {
-            if (order.items.length === 0) {
-              orders.splice(oIdx, 1);
-              broadcastChange('order_delete', { id: order.id });
-            } else broadcastChange('order_update', order);
-          }
-        }
-
-        if (changed) {
-          db.orders = orders;
-          db.history = history;
-          db.products = products;
-          broadcastChange('history_update', history);
-          console.log(`[Archiver] Cleanup completed at ${new Date().toLocaleTimeString()}`);
-        }
-      });
-    } catch (err) { console.error('[Archiver] Error:', err.message); }
-  }, 10000);
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, () => {
+    wss.clients.forEach(ws => ws.close());
+    httpServer.close(() => {
+      db.close();
+      process.exit(0);
+    });
+  });
 }
-
-startArchiver();

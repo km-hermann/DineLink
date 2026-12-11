@@ -22,6 +22,23 @@
     return `${proto}//${window.APP_CONFIG.BACKEND_HOST}`;
   };
 
+  // Attach the server-issued staff token to API requests and send cookies.
+  // Guests do not receive a token, so public API routes remain unchanged.
+  const nativeFetch = window.fetch.bind(window);
+  window.dinelinkFetch = function (input, init = {}) {
+    const token = sessionStorage.getItem('adminToken');
+    const headers = new Headers(init.headers || {});
+    if (token && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+    return nativeFetch(input, {
+      ...init,
+      headers,
+      credentials: init.credentials || 'include'
+    });
+  };
+  window.fetch = window.dinelinkFetch;
+
   // Robust WebSocket connector: tries primary ws/wss and falls back to the alternate if the first fails.
   // handlers: { onopen, onmessage, onerror, onclose, onStatusChange }
   window.connectWebSocket = function (handlers = {}) {

@@ -1,24 +1,47 @@
 // auth.js
 (function () {
-    const token = sessionStorage.getItem('adminToken');
-    const isAdmin = sessionStorage.getItem('isAdmin');
-
-    // Basic check: if no token or not admin, redirect to login
-    // Use path check to avoid redirect loops on login.html
     const isLoginPage = window.location.pathname.includes('login.html');
+    const token = sessionStorage.getItem('adminToken');
 
-    if (!isLoginPage && (!token || isAdmin !== 'true')) {
-        console.warn('[Auth] No valid session found. Redirecting to login.');
-        window.location.href = 'login.html';
-    } else if (isLoginPage && token && isAdmin === 'true') {
-        // If already logged in and on login page, go to dashboard
-        window.location.href = 'adminDashboard.html';
+    async function verifySession() {
+        if (!token) {
+            if (!isLoginPage) window.location.replace('login.html');
+            return;
+        }
+
+        try {
+            const res = await fetch(getBackendUrl('/auth/me'), {
+                headers: { 'Authorization': `Bearer ${token}` },
+                credentials: 'include'
+            });
+            if (!res.ok) throw new Error('Invalid staff session');
+            const data = await res.json();
+            if (!data.authenticated) throw new Error('Invalid staff session');
+
+            sessionStorage.setItem('isAdmin', 'true');
+            sessionStorage.setItem('adminUser', data.user.username);
+            if (isLoginPage) window.location.replace('adminDashboard.html');
+        } catch (err) {
+            sessionStorage.removeItem('adminToken');
+            sessionStorage.removeItem('isAdmin');
+            sessionStorage.removeItem('adminUser');
+            if (!isLoginPage) window.location.replace('login.html');
+        }
     }
+
+    verifySession();
 })();
 
 function logout() {
-    sessionStorage.removeItem('adminToken');
-    sessionStorage.removeItem('isAdmin');
-    sessionStorage.removeItem('adminUser');
-    window.location.href = 'login.html';
+    const token = sessionStorage.getItem('adminToken');
+    fetch(getBackendUrl('/logout'), {
+        method: 'POST',
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+        credentials: 'include'
+    }).finally(() => {
+        sessionStorage.removeItem('adminToken');
+        sessionStorage.removeItem('isAdmin');
+        sessionStorage.removeItem('adminUser');
+        window.location.href = 'login.html';
+    });
 }
