@@ -96,7 +96,7 @@ function renderItems() {
   if (emptyCartContainer) emptyCartContainer.style.display = "none";
 
   for (let product of products) {
-    totalPrice += product.price;
+    totalPrice += (product.price || 0) * (product.qty || 1);
     totalQty += product.qty;
 
     const div = document.createElement("div");
@@ -116,7 +116,7 @@ function renderItems() {
         </div>
       </div>
       <div class="itemPrice">
-        <div class="linePrice" data-id="${product.id}">${Math.round(product.price).toLocaleString()} CFA</div>
+        <div class="linePrice" data-id="${product.id}">${Math.round((product.price || 0) * (product.qty || 1)).toLocaleString()} CFA</div>
       </div>
       <div class="buttons">
         <button class="removeButton" onclick="removeCartItem('${product.id}')" title="Remove from cart">
@@ -174,8 +174,7 @@ function addQuantity(productId) {
       const unitPrice = prevQty > 0 ? prevPrice / prevQty : prevPrice || 0;
       const newQty = prevQty + 1;
       item.qty = newQty;
-      // store cumulative price for this line (unitPrice * qty)
-      item.price = unitPrice * newQty;
+      item.price = unitPrice;
     }
     return item;
   });
@@ -224,7 +223,7 @@ function reduceQuantity(productId) {
         const unitPrice = prevQty > 0 ? prevPrice / prevQty : prevPrice || 0;
         const newQty = Math.max(0, prevQty - 1);
         item.qty = newQty;
-        item.price = unitPrice * newQty;
+        item.price = unitPrice;
       }
       return item;
     })
@@ -279,19 +278,37 @@ function addToOrder() {
     tableNumber: tableNumber,
     customerName: customerName,
     sessionId: sessionId,
-    items: items,
+    items: items.map(item => ({
+      id: item.id,
+      qty: parseInt(item.qty, 10) || 1
+    })),
   };
+
+  let idempotencyKey = localStorage.getItem('orderIdempotencyKey');
+  if (!idempotencyKey) {
+    idempotencyKey = 'order_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+    localStorage.setItem('orderIdempotencyKey', idempotencyKey);
+  }
+  orderPayLoad.idempotencyKey = idempotencyKey;
 
   // 2. Post Order (Stock logic moved to backend)
   fetch(getBackendUrl('/orders'), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "X-Idempotency-Key": idempotencyKey
+    },
     body: JSON.stringify(orderPayLoad),
   })
     .then((response) => {
-      if (!response.ok) throw new Error("Order failed");
+      if (!response.ok) {
+        return response.json().then(data => {
+          throw new Error(data.error || "Order failed");
+        });
+      }
 
       localStorage.removeItem(`cart`);
+      localStorage.removeItem('orderIdempotencyKey');
       products = [];
       renderItems();
       openPopUp2();
@@ -299,7 +316,7 @@ function addToOrder() {
     })
     .catch((error) => {
       console.error(error);
-      alert("Order could not be processed.");
+      alert(error.message || "Order could not be processed.");
     });
 }
 
@@ -317,7 +334,7 @@ function openPopUp() {
     let totalPrice = 0;
     let totalQty = 0;
     for (let product of products) {
-      totalPrice += product.price;
+      totalPrice += (product.price || 0) * (product.qty || 1);
       totalQty += product.qty;
     }
     popUpSummary.textContent = `Total items: ${totalQty}`;
@@ -354,7 +371,7 @@ function openPopUp3() {
     let totalPrice = 0;
     let totalQty = 0;
     for (let product of products) {
-      totalPrice += product.price;
+      totalPrice += (product.price || 0) * (product.qty || 1);
       totalQty += product.qty;
     }
     popUp3Summary.textContent = `Total items: ${totalQty}`;

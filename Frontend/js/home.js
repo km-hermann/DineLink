@@ -465,9 +465,9 @@ function addToCart(productId, qtyToAdd = 1) {
 
   if (existingIndex !== -1) {
     items[existingIndex].qty += qtyToAdd;
-    items[existingIndex].price = product.price * items[existingIndex].qty;
+    items[existingIndex].price = product.price;
   } else {
-    items.push({ ...product, qty: qtyToAdd, price: product.price * qtyToAdd });
+    items.push({ ...product, qty: qtyToAdd, price: product.price });
   }
 
   localStorage.setItem(`cart`, JSON.stringify(items));

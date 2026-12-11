@@ -263,11 +263,173 @@ app.put('/orders/:orderId/item/:itemId', auth.requireAdmin, (req, res) => {
 });
 
 app.post('/orders', (req, res) => {
-  res.status(503).json({ error: 'Order placement migration is handled in the next implementation step' });
+  const idempotencyKey = String(
+    (req.headers['x-idempotency-key'] || req.body.idempotencyKey || '')
+  ).trim();
+
+  if (!idempotencyKey) {
+    return res.status(400).json({ error: 'Idempotency key is required' });
+  }
+
+  const existingKey = db.prepare(`
+    SELECT status_code, response_json
+    FROM idempotency_keys
+    WHERE key=? AND scope='place_order'
+  `).get(idempotencyKey);
+
+  if (existingKey) {
+    return res.status(existingKey.status_code).json(JSON.parse(existingKey.response_json));
+  }
+
+  const body = req.body || {};
+  const tableNumber = parseInt(body.tableNumber, 10);
+  const sessionId = typeof body.sessionId === 'string' ? body.sessionId.trim() : '';
+  const customerName = typeof body.customerName === 'string'
+    ? body.customerName.trim().slice(0, 100)
+    : 'Guest';
+  const submittedItems = Array.isArray(body.items) ? body.items : [];
+
+  if (!Number.isInteger(tableNumber) || tableNumber <= 0 || !sessionId || submittedItems.length === 0) {
+    return res.status(400).json({ error: 'Valid table, session, and at least one item are required' });
+  }
+
+  try {
+    const result = db.transaction(() => {
+      const grouped = new Map();
+      for (const submitted of submittedItems) {
+        const productId = submitted && submitted.id !== undefined ? String(submitted.id) : '';
+        const qty = submitted ? parseInt(submitted.qty, 10) : 0;
+        if (!productId || !Number.isInteger(qty) || qty <= 0) {
+          throw Object.assign(new Error('Each item requires a product id and positive quantity'), { status: 400 });
+        }
+        grouped.set(productId, (grouped.get(productId) || 0) + qty);
+      }
+
+      const resolvedItems = [];
+      for (const [productId, qty] of grouped.entries()) {
+        const product = db.prepare(`SELECT * FROM products WHERE id=?`).get(productId);
+        if (!product) {
+          throw Object.assign(new Error(`Unknown product: ${productId}`), { status: 404 });
+        }
+        if (product.stock < qty) {
+          throw Object.assign(
+            new Error(`Insufficient stock for ${product.name}. Available: ${product.stock}`),
+            { status: 409, code: 'INSUFFICIENT_STOCK' }
+          );
+        }
+
+        const unitPrice = Math.round(Number(product.price) || 0);
+        resolvedItems.push({
+          product,
+          qty,
+          unitPrice,
+          lineTotal: unitPrice * qty
+        });
+      }
+
+      const stamp = nowIso();
+      const orderId = `${tableNumber}_${sessionId}`;
+      let order = db.prepare(`SELECT * FROM orders WHERE id=?`).get(orderId);
+
+      if (!order) {
+        const tabId = makeId('tab');
+        db.prepare(`
+          INSERT INTO tabs (id, table_number, session_id, customer_name, status, created_at, closed_at)
+          VALUES (?, ?, ?, ?, 'open', ?, NULL)
+        `).run(tabId, tableNumber, sessionId, customerName, stamp);
+        db.prepare(`
+          INSERT INTO orders (id, tab_id, table_number, customer_name, session_id, created_at)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `).run(orderId, tabId, tableNumber, customerName, sessionId, stamp);
+      } else {
+        db.prepare(`UPDATE tabs SET customer_name=? WHERE id=?`)
+          .run(customerName, order.tab_id);
+      }
+
+      for (const resolved of resolvedItems) {
+        const itemId = makeId('item');
+        db.prepare(`
+          INSERT INTO order_items (
+            order_id, parent_order_id, product_id, name, description, image, category,
+            cooking_time, unit_price, qty, line_total, status, cancel_reason,
+            order_time, status_at, paid_at, archived_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, ?, ?, NULL, NULL)
+        `).run(
+          itemId,
+          orderId,
+          resolved.product.id,
+          resolved.product.name,
+          resolved.product.description,
+          resolved.product.image,
+          resolved.product.category,
+          resolved.product.cooking_time,
+          resolved.unitPrice,
+          resolved.qty,
+          resolved.lineTotal,
+          stamp,
+          stamp
+        );
+
+        db.prepare(`UPDATE products SET stock=stock-?, updated_at=? WHERE id=?`)
+          .run(resolved.qty, stamp, resolved.product.id);
+        db.prepare(`
+          INSERT INTO stock_moves (product_id, delta, reason, ref_id, actor, created_at)
+          VALUES (?, ?, 'order_placed', ?, 'guest', ?)
+        `).run(resolved.product.id, -resolved.qty, itemId, stamp);
+      }
+
+      const orderResult = readOrders().find(o => o.id === orderId);
+      return orderResult;
+    }).immediate();
+
+    const responseBody = result;
+    db.prepare(`
+      INSERT INTO idempotency_keys (key, scope, status_code, response_json, created_at)
+      VALUES (?, 'place_order', 201, ?, ?)
+    `).run(idempotencyKey, JSON.stringify(responseBody), nowIso());
+
+    broadcastChange('order_update', result);
+    for (const item of result.items || []) {
+      const product = readProducts().find(p => p.id === item.id);
+      if (product) broadcastChange('product_update', product);
+    }
+    return res.status(201).json(result);
+  } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({
+        error: err.message,
+        code: err.code || 'ORDER_REJECTED'
+      });
+    }
+    console.error('[POST /orders] Failed:', err);
+    return res.status(500).json({ error: 'Failed to place order' });
+  }
 });
 
 app.post('/orders/confirm-delivery', (req, res) => {
-  res.status(503).json({ error: 'Delivery transitions are handled in the next implementation step' });
+  const tableId = typeof req.body.tableId === 'string' ? req.body.tableId : '';
+  const orderItemId = typeof req.body.orderItemId === 'string' ? req.body.orderItemId : '';
+  if (!tableId || !orderItemId) {
+    return res.status(400).json({ error: 'Table and order item are required' });
+  }
+
+  const item = db.prepare(`
+    SELECT oi.*
+    FROM order_items oi
+    JOIN orders o ON o.id=oi.parent_order_id
+    WHERE o.id=? AND oi.order_id=? AND oi.archived_at IS NULL
+  `).get(tableId, orderItemId);
+
+  if (!item) return res.status(404).json({ error: 'Item not found' });
+  if (item.status !== 'ready') {
+    return res.status(409).json({ error: `Cannot confirm an item in ${item.status} status` });
+  }
+
+  db.prepare(`UPDATE order_items SET status='served', status_at=? WHERE order_id=?`)
+    .run(nowIso(), orderItemId);
+  const order = readOrders().find(o => o.id === tableId);
+  broadcastChange('order_update', order);
+  res.json({ success: true, message: 'Confirmed. Enjoy your meal!' });
 });
 
 app.post('/orders/pay', auth.requireAdmin, (req, res) => {
@@ -275,7 +437,31 @@ app.post('/orders/pay', auth.requireAdmin, (req, res) => {
 });
 
 app.delete('/orders/:orderId/item/:itemId', (req, res) => {
-  res.status(503).json({ error: 'Cancellation migration is handled in the next implementation step' });
+  const orderId = String(req.params.orderId);
+  const itemId = String(req.params.itemId);
+  const item = db.prepare(`
+    SELECT * FROM order_items
+    WHERE order_id=? AND parent_order_id=? AND archived_at IS NULL
+  `).get(itemId, orderId);
+
+  if (!item) return res.status(404).json({ error: 'Item not found' });
+  if (item.status !== 'pending') {
+    return res.status(409).json({ error: 'Cannot cancel an order that is already in progress' });
+  }
+
+  db.transaction(() => {
+    const stamp = nowIso();
+    db.prepare(`UPDATE order_items SET status='canceled', cancel_reason=?, status_at=? WHERE order_id=?`)
+      .run('Guest cancelled', stamp, itemId);
+    db.prepare(`UPDATE products SET stock=stock+?, updated_at=? WHERE id=?`)
+      .run(item.qty, stamp, item.product_id);
+  })();
+
+  const order = readOrders().find(o => o.id === orderId);
+  if (order) broadcastChange('order_update', order);
+  const product = readProducts().find(p => p.id === item.product_id);
+  if (product) broadcastChange('product_update', product);
+  res.json({ success: true, message: 'Item canceled' });
 });
 
 app.patch('/orders/:orderId/item/:itemId/cancel', auth.requireAdmin, (req, res) => {

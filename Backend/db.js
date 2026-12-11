@@ -284,8 +284,9 @@ function migrateFromJsonIfNeeded(db, legacyJsonPath) {
 
       for (const item of o.items || []) {
         const qty = Math.max(1, parseInt(item.qty, 10) || 1);
-        const lineTotal = Math.round(Number(item.price) || 0);
-        const unitPrice = Math.round(lineTotal / qty);
+        const storedValue = Math.round(Number(item.price) || 0);
+        const unitPrice = Math.max(0, Math.round(storedValue / qty));
+        const lineTotal = unitPrice * qty;
         insertItem.run(
           String(item.orderId || `item_${crypto.randomUUID()}`),
           orderId,
